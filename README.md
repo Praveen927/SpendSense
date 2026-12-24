@@ -30,6 +30,8 @@ A small AI model (Qwen3 0.6B) runs on the device and is downloaded once on first
 ```bash
 flutter pub get
 flutter run            # Android device/emulator (arm64, Android 11 / API 30+)
+flutter run -d chrome  # web preview (rules only; model runs on phones)
+flutter test           # parser + SQLite/AI service tests
 ```
 
 Requirements for the on-device model:

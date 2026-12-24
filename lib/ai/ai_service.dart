@@ -78,10 +78,11 @@ Rules:
     final lower = text.toLowerCase();
 
     // 1. Learned keyword cache (from one-tap category fixes).
+    // Match whole words only, so "tea" does not match "instead".
     final rules = await db.keywordRules();
     String? cachedCategory;
     for (final r in rules) {
-      if (r.keyword.isNotEmpty && lower.contains(r.keyword)) {
+      if (r.keyword.isNotEmpty && _containsWord(lower, r.keyword)) {
         cachedCategory = await _categoryName(r.categoryId);
         break; // rules are sorted by usage_count DESC
       }
@@ -136,15 +137,20 @@ Rules:
       }
     }
 
-    // 4. Fallback: rules only.
+    // 4. Fallback: rules (and the keyword cache) only.
     return ParsedDraft(
       amount: rule.amount?.round(),
       categoryName: cachedCategory ?? rule.categoryName ?? 'Miscellaneous',
       description: rule.description,
       date: rule.date,
       confidence: rule.amount != null ? 0.7 : 0.3,
-      source: 'fallback',
+      source: cachedCategory != null ? 'keyword cache' : 'fallback',
     );
+  }
+
+  bool _containsWord(String text, String word) {
+    final pattern = RegExp('(^|[^a-z])${RegExp.escape(word)}([^a-z]|\$)');
+    return pattern.hasMatch(text);
   }
 
   Future<String?> _categoryName(int id) async {
@@ -199,9 +205,7 @@ Rules:
               llmCat.toLowerCase() != 'all') {
             categoryName = _matchCategoryName(llmCat);
           }
-          if (range == null) {
-            range = _rangeFor(map['time_range'] as String?);
-          }
+          range ??= _rangeFor(map['time_range'] as String?);
         }
       } catch (_) {
         // Keep rule values.
@@ -225,7 +229,7 @@ Rules:
     if (categoryName != null) {
       final cat = _findCategory(cats, categoryName);
       if (cat == null) {
-        return AskResult(answer: 'I could not find that category.');
+        return const AskResult(answer: 'I could not find that category.');
       }
       final catTotal = byCategory[cat.id] ?? 0;
       if (catTotal == 0) {

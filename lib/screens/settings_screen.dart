@@ -73,10 +73,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ],
         ),
       );
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
+      final message = e is UnsupportedError
+          ? (e.message ?? 'Backup export is not available here.')
+          : 'Could not export the backup.';
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not export the backup.')),
+        SnackBar(content: Text(message)),
       );
     }
   }

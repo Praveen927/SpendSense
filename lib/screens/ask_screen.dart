@@ -25,7 +25,7 @@ class _AskScreenState extends State<AskScreen> {
   final TextEditingController _input = TextEditingController();
   final ScrollController _scroll = ScrollController();
   final List<_ChatMessage> _messages = [
-    _ChatMessage(
+    const _ChatMessage(
       'Ask me about your money. For example: "How much did I spend on food '
       'this month?" or "Any unusual spending?"',
     ),

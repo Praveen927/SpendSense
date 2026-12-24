@@ -185,11 +185,11 @@ class _HomeScreenState extends State<HomeScreen> {
           child: const Icon(Icons.person, size: 20, color: AppColors.muted),
         ),
         const SizedBox(width: 10),
-        Expanded(
+        const Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'SpendSense',
                 style: TextStyle(
                   color: AppColors.text,
@@ -198,8 +198,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   letterSpacing: -0.2,
                 ),
               ),
-              const SizedBox(height: 2),
-              const TagBadge('Private & Local AI'),
+              SizedBox(height: 2),
+              TagBadge('Private & Local AI'),
             ],
           ),
         ),
@@ -481,9 +481,14 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           const SizedBox(width: 8),
-          Text(
-            '${cat?.name ?? 'Misc'} • ${relativeDay(e.date)}',
-            style: const TextStyle(color: AppColors.faint, fontSize: 11),
+          Flexible(
+            child: Text(
+              '${cat?.name ?? 'Misc'} • ${relativeDay(e.date)}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.right,
+              style: const TextStyle(color: AppColors.faint, fontSize: 11),
+            ),
           ),
         ],
       ),
@@ -523,8 +528,21 @@ class _HomeScreenState extends State<HomeScreen> {
                   color: AppColors.red.withValues(alpha: 0.2),
                   child: const Icon(Icons.delete_outline, color: AppColors.red),
                 ),
-                onDismissed: (_) {
-                  if (e.id != null) controller.deleteExpense(e.id!);
+                onDismissed: (_) async {
+                  if (e.id == null) return;
+                  await controller.deleteExpense(e.id!);
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                          'Deleted ${formatInr(e.amount)} • ${e.description}'),
+                      action: SnackBarAction(
+                        label: 'Undo',
+                        textColor: AppColors.emerald,
+                        onPressed: () => controller.restoreExpense(e),
+                      ),
+                    ),
+                  );
                 },
                 child: InkWell(
                   onTap: () => _openExpenseSheet(e),
@@ -775,7 +793,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<double?> _askAmount({required String title, double? initial}) async {
     final textController = TextEditingController(
         text: initial != null ? initial.round().toString() : '');
-    return showDialog<double>(
+    final result = await showDialog<double>(
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: AppColors.card,
@@ -804,6 +822,8 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
     );
+    textController.dispose();
+    return result;
   }
 }
 

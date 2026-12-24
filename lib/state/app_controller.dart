@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show ChangeNotifier;
+import 'package:flutter/foundation.dart' show ChangeNotifier, kIsWeb;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -145,6 +145,12 @@ class AppController extends ChangeNotifier {
     await refresh();
   }
 
+  /// Puts back a deleted expense with the same id (used by Undo).
+  Future<void> restoreExpense(Expense e) async {
+    await db.insertExpense(e);
+    await refresh();
+  }
+
   Future<void> updateExpenseCategory(Expense e, int newCategoryId) async {
     await db.updateExpense(Expense(
       id: e.id,
@@ -201,6 +207,10 @@ class AppController extends ChangeNotifier {
 
   /// Saves all data as JSON to the app documents folder. Returns the path.
   Future<String> exportBackup() async {
+    if (kIsWeb) {
+      throw UnsupportedError(
+          'Backup export works in the phone app only, not in the web preview.');
+    }
     final expenses = await db.expenses();
     final budgets = await db.budgets(monthKey(DateTime.now()));
     final payload = {

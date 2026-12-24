@@ -129,9 +129,15 @@ class RuleParser {
     return value;
   }
 
+  /// Whole-word check, so "tea" does not match inside "instead".
+  static bool containsWord(String text, String word) {
+    final pattern = RegExp('(^|[^a-z])${RegExp.escape(word)}([^a-z]|\$)');
+    return pattern.hasMatch(text);
+  }
+
   static String? _parseCategory(String lowerText) {
     for (final entry in categoryKeywords.entries) {
-      if (lowerText.contains(entry.key)) return entry.value;
+      if (containsWord(lowerText, entry.key)) return entry.value;
     }
     return null;
   }
