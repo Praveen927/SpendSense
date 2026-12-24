@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
@@ -13,7 +14,9 @@ class AppDatabase {
   Future<Database> get db async => _db ??= await _open();
 
   Future<Database> _open() async {
-    final path = p.join(await getDatabasesPath(), 'spendsense.db');
+    final path = kIsWeb
+        ? 'spendsense.db'
+        : p.join(await getDatabasesPath(), 'spendsense.db');
     return openDatabase(
       path,
       version: 1,
