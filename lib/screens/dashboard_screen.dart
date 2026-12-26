@@ -1,5 +1,3 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -217,54 +215,44 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final t = _touchedSlice;
     final touched = t == null ? null : _byCategory[t];
     final cat = touched == null ? null : _app.categoryById(touched.categoryId);
-    return SizedBox(
-      height: 220,
-      child: Stack(alignment: Alignment.center, children: [
-        // Soft drop shadow under the ring.
-        Transform.translate(
-          offset: const Offset(0, 9),
-          child: ImageFiltered(
-            imageFilter: ImageFilter.blur(sigmaX: 7, sigmaY: 7),
-            child: Opacity(
-              opacity: 0.55,
-              child: IgnorePointer(
-                child: PieChart(PieChartData(
-                  sectionsSpace: 2,
-                  centerSpaceRadius: 62,
-                  sections: [
-                    for (var i = 0; i < _byCategory.length; i++)
-                      _slice(i, i == t, shadow: true),
-                  ],
-                )),
-              ),
-            ),
+    return Column(children: [
+      SizedBox(
+        height: 230,
+        child: Stack(alignment: Alignment.center, children: [
+          // Drop shadow under the pie (a box shadow is far cheaper than a blur layer).
+          Container(
+            width: 190,
+            height: 190,
+            decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: [
+              BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.5),
+                  blurRadius: 24,
+                  offset: const Offset(0, 12)),
+            ]),
           ),
-        ),
-        PieChart(PieChartData(
-          sectionsSpace: 2,
-          centerSpaceRadius: 62,
-          pieTouchData: PieTouchData(touchCallback: (event, response) {
-            final i = response?.touchedSection?.touchedSectionIndex;
-            setState(() => _touchedSlice =
-                event.isInterestedForInteractions && i != null && i >= 0
-                    ? i
-                    : null);
-          }),
-          sections: [
-            for (var i = 0; i < _byCategory.length; i++) _slice(i, i == t),
-          ],
-        )),
-        Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(cat?.name ?? 'Total',
-              style: const TextStyle(color: AppColors.muted, fontSize: 12)),
-          Text(formatInr(touched?.total ?? _total),
-              style: Theme.of(context).textTheme.titleMedium),
-          if (touched != null)
-            Text('${(touched.total / _total * 100).round()}%',
-                style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+          PieChart(PieChartData(
+            sectionsSpace: 2,
+            centerSpaceRadius: 0,
+            pieTouchData: PieTouchData(touchCallback: (event, response) {
+              final i = response?.touchedSection?.touchedSectionIndex;
+              setState(() => _touchedSlice =
+                  event.isInterestedForInteractions && i != null && i >= 0
+                      ? i
+                      : null);
+            }),
+            sections: [
+              for (var i = 0; i < _byCategory.length; i++) _slice(i, i == t),
+            ],
+          )),
         ]),
-      ]),
-    );
+      ),
+      const SizedBox(height: 8),
+      Text(
+          touched == null
+              ? 'Total ${formatInr(_total)}'
+              : '${cat!.name} · ${formatInr(touched.total)} · ${(touched.total / _total * 100).round()}%',
+          style: Theme.of(context).textTheme.titleMedium),
+    ]);
   }
 
   static Color _shade(Color c, double dl) {
@@ -273,17 +261,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   // Lit from the top left: light edge, darker far edge, so slices look raised.
-  PieChartSectionData _slice(int i, bool on, {bool shadow = false}) {
+  PieChartSectionData _slice(int i, bool on) {
     final c = categoryColor(_app.categoryById(_byCategory[i].categoryId));
     return PieChartSectionData(
       value: _byCategory[i].total,
-      color: shadow ? Colors.black : null,
-      gradient: shadow
-          ? null
-          : LinearGradient(
-              colors: [_shade(c, 0.12), _shade(c, -0.14)],
-            ),
-      radius: on ? 52 : 42,
+      gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [_shade(c, 0.12), _shade(c, -0.14)]),
+      radius: on ? 104 : 94,
       showTitle: false,
     );
   }

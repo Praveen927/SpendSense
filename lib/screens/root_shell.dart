@@ -1,14 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:home_widget/home_widget.dart';
 
 import '../widgets/glass.dart';
 import 'dashboard_screen.dart';
 import 'home_screen.dart';
+import 'more_screen.dart';
+import 'transactions_screen.dart';
 
-/// Home and Dashboard tabs with a floating glass bar.
+/// Home, Transactions, Dashboard and More tabs with a floating glass bar.
 class RootShell extends StatefulWidget {
   const RootShell({super.key});
   @override
@@ -28,18 +29,26 @@ class _RootShellState extends State<RootShell> {
         HomeWidget.widgetClicked.listen((_) => setState(() => _tab = 0));
   }
 
+  void _go(int i) => setState(() {
+        _tab = i;
+        _navVisible = true;
+      });
+
   @override
   void dispose() {
     _widgetTaps?.cancel();
     super.dispose();
   }
 
-  // Scrolling down hides the bar; the first scroll up brings it back.
-  bool _onScroll(UserScrollNotification n) {
-    if (n.metrics.axis != Axis.vertical) return false;
-    if (n.direction == ScrollDirection.reverse && _navVisible) {
+  // Hide only when a list has really scrolled down (it can scroll and is past the
+  // top); any scroll up, or being back at the top, shows the bar again.
+  bool _onScroll(ScrollUpdateNotification n) {
+    final m = n.metrics;
+    if (m.axis != Axis.vertical || n.depth != 0) return false;
+    final delta = n.scrollDelta ?? 0;
+    if (delta > 2 && m.pixels > 40 && m.maxScrollExtent > 0 && _navVisible) {
       setState(() => _navVisible = false);
-    } else if (n.direction == ScrollDirection.forward && !_navVisible) {
+    } else if ((delta < -2 || m.pixels <= 0) && !_navVisible) {
       setState(() => _navVisible = true);
     }
     return false;
@@ -50,10 +59,14 @@ class _RootShellState extends State<RootShell> {
     final show = _navVisible && MediaQuery.of(context).viewInsets.bottom == 0;
     return Scaffold(
       body: Stack(children: [
-        NotificationListener<UserScrollNotification>(
+        NotificationListener<ScrollUpdateNotification>(
           onNotification: _onScroll,
-          child: IndexedStack(
-              index: _tab, children: const [HomeScreen(), DashboardScreen()]),
+          child: IndexedStack(index: _tab, children: [
+            HomeScreen(onViewAll: () => _go(1)),
+            const TransactionsScreen(),
+            const DashboardScreen(),
+            const MoreScreen(),
+          ]),
         ),
         Positioned(
           left: 0,
@@ -67,13 +80,12 @@ class _RootShellState extends State<RootShell> {
               curve: Curves.easeOut,
               child: GlassNavBar(
                 index: _tab,
-                onChanged: (i) => setState(() {
-                  _tab = i;
-                  _navVisible = true;
-                }),
+                onChanged: _go,
                 items: const [
                   (Icons.home_rounded, 'Home'),
-                  (Icons.pie_chart_rounded, 'Dashboard')
+                  (Icons.receipt_long_rounded, 'Transactions'),
+                  (Icons.pie_chart_rounded, 'Dashboard'),
+                  (Icons.tune_rounded, 'More'),
                 ],
               ),
             ),

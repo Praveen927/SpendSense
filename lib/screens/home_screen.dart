@@ -4,14 +4,16 @@ import 'package:flutter/material.dart';
 import 'package:home_widget/home_widget.dart';
 
 import '../models/models.dart';
+import '../widgets/expense_tile.dart';
 import '../widgets/glass.dart';
-import 'edit_expense_sheet.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../utils/formatters.dart';
+import '../widgets/budget_bar.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, required this.onViewAll});
+  final VoidCallback onViewAll; // opens the Transactions tab
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
@@ -131,6 +133,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           const SizedBox(height: 16),
           _modelBanner(),
           _totals(),
+          if (_app.budgets[0] != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: GlassCard(
+                radius: 20,
+                padding: const EdgeInsets.all(14),
+                child:
+                    BudgetBar(spent: _app.monthTotal, limit: _app.budgets[0]!),
+              ),
+            ),
           const SizedBox(height: 16),
           Row(children: [
             Expanded(
@@ -149,9 +161,26 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ]),
           if (d != null) _previewCard(d),
           const SizedBox(height: 24),
-          Text('Recent', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          ..._list(),
+          Row(children: [
+            Expanded(
+                child: Text('Recent',
+                    style: Theme.of(context).textTheme.titleMedium)),
+            TextButton(
+                onPressed: widget.onViewAll, child: const Text('View all')),
+          ]),
+          const SizedBox(height: 6),
+          if (_app.recent.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(32),
+              child: Center(
+                child: Text(
+                    'No expenses yet. Type one above, e.g. "dentist 4000"',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: AppColors.muted)),
+              ),
+            )
+          else
+            for (final e in _app.recent) ExpenseTile(e),
         ],
       ),
     );
@@ -247,71 +276,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               style: const TextStyle(color: AppColors.muted, fontSize: 12)),
         ]),
       ),
-    );
-  }
-
-  List<Widget> _list() {
-    if (_app.expenses.isEmpty) {
-      return const [
-        Padding(
-            padding: EdgeInsets.all(32),
-            child: Center(
-                child: Text('No expenses yet',
-                    style: TextStyle(color: AppColors.muted))))
-      ];
-    }
-    return [
-      for (final e in _app.expenses)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Dismissible(
-            key: ValueKey(e.id),
-            background: Container(
-                decoration: BoxDecoration(
-                    color: AppColors.red,
-                    borderRadius: BorderRadius.circular(20))),
-            onDismissed: (_) {
-              unawaited(_app.delete(e));
-              ScaffoldMessenger.of(context)
-                ..clearSnackBars()
-                ..showSnackBar(SnackBar(
-                  content: Text('Deleted ${formatInr(e.amount)}'),
-                  action: SnackBarAction(
-                      label: 'Undo',
-                      onPressed: () => unawaited(_app.restore(e))),
-                ));
-            },
-            child: _row(e),
-          ),
-        ),
-    ];
-  }
-
-  Widget _row(Expense e) {
-    final c = _app.categoryById(e.categoryId);
-    return GlassCard(
-      blur: false, // long list: a plain translucent fill is much cheaper
-      radius: 20,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      onTap: () => showEditExpense(context, e),
-      child: Row(children: [
-        IconTile(icon: iconForCategoryKey(c.icon), color: categoryColor(c)),
-        const SizedBox(width: 12),
-        Expanded(
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(e.description.isEmpty ? e.rawInput : e.description,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w600)),
-            const SizedBox(height: 2),
-            Text('${c.name} • ${e.date.day}/${e.date.month}/${e.date.year}',
-                style: const TextStyle(color: AppColors.muted, fontSize: 12)),
-          ]),
-        ),
-        Text(formatInr(e.amount),
-            style: const TextStyle(fontWeight: FontWeight.w700)),
-      ]),
     );
   }
 }

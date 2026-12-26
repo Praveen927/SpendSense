@@ -33,19 +33,18 @@ class AppBackground extends StatelessWidget {
       );
 }
 
-/// Frosted-glass panel. [blur] off gives a cheap translucent fill for long lists.
+/// Glass panel: translucent gradient fill with a light rim. No backdrop blur:
+/// over a plain gradient it looks the same and costs a lot of GPU time.
 class GlassCard extends StatelessWidget {
   const GlassCard(
       {super.key,
       required this.child,
       this.padding = const EdgeInsets.all(16),
       this.radius = 24,
-      this.blur = true,
       this.onTap});
   final Widget child;
   final EdgeInsetsGeometry padding;
   final double radius;
-  final bool blur;
   final VoidCallback? onTap;
 
   @override
@@ -71,10 +70,7 @@ class GlassCard extends StatelessWidget {
     }
     return ClipRRect(
       borderRadius: r,
-      child: blur
-          ? BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18), child: box)
-          : box,
+      child: box,
     );
   }
 }

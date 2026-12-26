@@ -98,9 +98,13 @@ Measured on one Android phone (arm64) in a debug build:
 - **Not backed up.** Android auto-backup is off so that money data never leaves the phone; a new phone starts empty.
 - **Release signing** needs your own keystore (`android/key.properties`); until then release builds are signed with the debug key.
 
-## 9. Not built (removed in the 0.2.0 rewrite; the dashboard has since been added back)
+## 9. Not built (removed in the 0.2.0 rewrite; the dashboard, budgets, recurring expenses, custom categories, search and CSV export have since been added back)
 
-Budgets and budget alerts, spending forecasts, the Ask-SpendSense Q&A, recurring expenses, JSON backup, and the on-device Qwen LLM. Earlier versions of this document specified them; the code is still in git at commit `2ce2dc1`, the last commit before the rewrite.
+Budget notifications (budgets only show as in-app bars), spending forecasts, the Ask-SpendSense Q&A, JSON backup/restore (CSV export exists), and the on-device Qwen LLM. Earlier versions of this document specified them; the code is still in git at commit `2ce2dc1`, the last commit before the rewrite.
+
+## 9a. More tab (added after 0.2.0)
+
+Budgets (overall and per category, progress bar on Home), Recurring (monthly rules added automatically on their day, current month only), Categories (add or delete custom ones; the name is taught as a first example phrase), Export CSV (share sheet), plus a Transactions tab (full list, search, category filter). Home shows only the latest 5 with a View all button. Each category lists its example phrases and lets you add or remove your own words, so app or shop names can be mapped to a category.
 
 ## 10. Possible next steps
 
@@ -118,5 +122,5 @@ Budgets and budget alerts, spending forecasts, the Ask-SpendSense Q&A, recurring
 - `lib/data/app_database.dart`, `lib/models/models.dart`
 - `lib/screens/home_screen.dart`, `lib/screens/dashboard_screen.dart`, `lib/dashboard/period.dart`: the two screens and the filter periods
 - `assets/examples.json`, `assets/dictionary.json`
-- Tests (`flutter test`, 26 passing; also `dashboard_test.dart`, `formatters_test.dart`): `text_test.dart` (payment-token stripping, amounts, dates, spelling), `classifier_test.dart` (nearest-example logic with a fake embedder, WordPiece), `database_test.dart` (categories, SQL month total, category change, taught phrases). The real ONNX model is not covered by tests; it only runs on a device.
+- Tests (`flutter test`, 32 passing; also `dashboard_test.dart`, `formatters_test.dart`): `text_test.dart` (payment-token stripping, amounts, dates, spelling), `classifier_test.dart` (nearest-example logic with a fake embedder, WordPiece), `database_test.dart` (categories, SQL month total, category change, taught phrases). The real ONNX model is not covered by tests; it only runs on a device.
 - Debug logging goes through `lib/log.dart` and prints only in debug builds, so nothing the user types reaches the device log in release.

@@ -41,13 +41,21 @@ class Classifier {
   Future<Prediction> classifyEither(String original, String corrected,
       {double margin = 0.1}) async {
     final a = await classify(original);
-    if (corrected.trim().toLowerCase() == original.trim().toLowerCase()) return a;
+    if (corrected.trim().toLowerCase() == original.trim().toLowerCase()) {
+      return a;
+    }
     final b = await classify(corrected);
     final useCorrected = a.similarity < threshold
         ? b.similarity > a.similarity
         : b.similarity >= a.similarity + margin;
     return useCorrected ? b : a;
   }
+
+  void remove(String phrase) => _bank.removeWhere((e) => e.$1 == phrase.trim().toLowerCase());
+
+  /// Forgets every example of a deleted category.
+  void removeCategory(String category) =>
+      _bank.removeWhere((e) => e.$2 == category);
 
   Future<Prediction> classify(String text) async {
     final t = text.trim().toLowerCase();

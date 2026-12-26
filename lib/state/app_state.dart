@@ -1,9 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show ChangeNotifier;
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter/services.dart' show rootBundle;
+
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../ai/classifier.dart';
 import '../ai/embedder.dart';
@@ -24,7 +29,8 @@ class Draft {
   final String description;
   final DateTime date;
   final String reason;
-  const Draft(this.amount, this.category, this.description, this.date, this.reason);
+  const Draft(
+      this.amount, this.category, this.description, this.date, this.reason);
 }
 
 class AppState extends ChangeNotifier {
@@ -39,20 +45,28 @@ class AppState extends ChangeNotifier {
   String? error;
 
   List<Category> categories = [];
-  List<Expense> expenses = [];
+  List<Expense> expenses = []; // Transactions tab: honours the search and category filter
+  List<Expense> recent = []; // Home: the latest few, unfiltered
   double monthTotal = 0;
   double dayTotal = 0;
-  int dataVersion = 0; // bumped on every data change; screens that cache SQL results reload on it
+  String search = ''; // Home list filters
+  int? filterCategory;
+  Map<int, double> budgets = {}; // category id (0 = overall) -> monthly limit
+  Map<int, double> monthByCategory = {}; // this month's spend per category
+  List<Recurring> recurring = [];
+  int dataVersion =
+      0; // bumped on every data change; screens that cache SQL results reload on it
 
   bool _starting = false;
   SymSpell? _spell;
   Classifier? _classifier;
   Map<String, String> _examples = {}; // built-in phrase -> category name
 
+  Category get others => categories[defaultCategoryCount - 1];
   Category categoryById(int id) =>
-      categories.firstWhere((c) => c.id == id, orElse: () => categories.last);
+      categories.firstWhere((c) => c.id == id, orElse: () => others);
   Category categoryByName(String n) =>
-      categories.firstWhere((c) => c.name == n, orElse: () => categories.last);
+      categories.firstWhere((c) => c.name == n, orElse: () => others);
 
   Future<void> init() async {
     categories = await db.categories();
@@ -63,8 +77,9 @@ class AppState extends ChangeNotifier {
         for (final p in (e.value as List)) (p as String).toLowerCase(): e.key
     };
     final dict = <String, int>{
-      for (final e in jsonDecode(await rootBundle.loadString('assets/dictionary.json'))
-          .entries)
+      for (final e
+          in jsonDecode(await rootBundle.loadString('assets/dictionary.json'))
+              .entries)
         e.key as String: e.value as int,
     };
     for (final p in _examples.keys) {
@@ -78,9 +93,23 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> refresh() async {
-    expenses = await db.expenses(limit: 200);
-    monthTotal = await db.monthTotal(DateTime.now());
-    dayTotal = await db.dayTotal(DateTime.now());
+    final now = DateTime.now();
+    try {
+      await db.applyRecurring(now);
+    } catch (e) {
+      log('recurring failed: $e'); // a bad rule must not stop the app
+    }
+    expenses = await _loadList();
+    recent = await db.expenses(limit: 5);
+    monthTotal = await db.monthTotal(now);
+    dayTotal = await db.dayTotal(now);
+    budgets = await db.budgets();
+    recurring = await db.recurring();
+    monthByCategory = {
+      for (final r in await db.spendByCategory(
+          DateTime(now.year, now.month), DateTime(now.year, now.month + 1)))
+        r.categoryId: r.total
+    };
     dataVersion++;
     notifyListeners();
     try {
@@ -88,6 +117,116 @@ class AppState extends ChangeNotifier {
     } catch (e) {
       log('widget update failed: $e'); // the widget must never break the app
     }
+  }
+
+  Future<List<Expense>> _loadList() =>
+      db.expenses(limit: 300, search: search, categoryId: filterCategory);
+
+  /// Applies the Home search box / category chip without touching anything else.
+  Future<void> setFilter(
+      {String? query, int? categoryId, bool clearCategory = false}) async {
+    if (query != null) search = query;
+    if (clearCategory) {
+      filterCategory = null;
+    } else if (categoryId != null) {
+      filterCategory = categoryId;
+    }
+    expenses = await _loadList();
+    notifyListeners();
+  }
+
+  Future<void> setBudget(int categoryId, double? amount) async {
+    await db.setBudget(categoryId, amount);
+    await refresh();
+  }
+
+  Future<void> addRecurring(Recurring r) async {
+    await db.addRecurring(r);
+    await refresh(); // runs it right away if its day has already passed
+  }
+
+  Future<void> deleteRecurring(Recurring r) async {
+    await db.deleteRecurring(r.id!);
+    await refresh();
+  }
+
+  /// Adds a custom category. Its name is taught as its first example phrase.
+  Future<String?> addCategory(String name, String icon, {List<String> phrases = const []}) async {
+    final n = name.trim();
+    if (n.isEmpty) return 'Enter a name';
+    if (categories.any((c) => c.name.toLowerCase() == n.toLowerCase())) {
+      return 'That name is taken';
+    }
+    // The colour shown comes from categoryColor(id); this stored value is unused.
+    final id = await db.addCategory(n, icon, '#7C8AFF');
+    categories = await db.categories();
+    final cat = categories.firstWhere((c) => c.id == id);
+    for (final ph in {n.toLowerCase(), ...phrases}) {
+      await _learn(ph, cat);
+    }
+    await refresh();
+    return null;
+  }
+
+  /// Example phrases of [c]: the built-in ones and the ones the user taught.
+  Future<({List<String> builtIn, List<String> taught})> phrasesOf(Category c) async {
+    final taught = [
+      for (final e in (await db.examples()).entries)
+        if (e.value == c.id) e.key
+    ]..sort();
+    final builtIn = [
+      for (final e in _examples.entries)
+        if (e.value == c.name && !taught.contains(e.key)) e.key
+    ]..sort();
+    return (builtIn: builtIn, taught: taught);
+  }
+
+  /// Teaches [c] more phrases, e.g. app names ("zerodha, groww"). A phrase that
+  /// already belonged to another category moves to [c].
+  Future<void> addPhrases(Category c, List<String> phrases) async {
+    for (final p in phrases) {
+      await _learn(p, c);
+    }
+    notifyListeners();
+  }
+
+  /// Removes a taught phrase; a built-in phrase it had overridden comes back.
+  Future<void> removePhrase(String phrase) async {
+    await db.deleteExample(phrase);
+    _classifier?.remove(phrase);
+    final original = _examples[phrase];
+    if (original != null) await _classifier?.add(phrase, original);
+    notifyListeners();
+  }
+
+  Future<void> deleteCategory(Category c) async {
+    if (!c.isCustom) return;
+    await db.deleteCategory(c.id, others.id);
+    categories = await db.categories();
+    _classifier?.removeCategory(c.name);
+    if (filterCategory == c.id) filterCategory = null;
+    await refresh();
+  }
+
+  /// Writes every expense to a CSV file and opens the share sheet.
+  Future<void> exportCsv() async {
+    String q(String s) => '"${s.replaceAll('"', '""')}"';
+    final all = await db.expenses();
+    final b = StringBuffer('date,amount,category,description,typed\n');
+    for (final e in all) {
+      b.writeln([
+        e.date.toIso8601String().substring(0, 10),
+        e.amount,
+        q(categoryById(e.categoryId).name),
+        q(e.description),
+        q(e.rawInput)
+      ].join(','));
+    }
+    final dir = await getTemporaryDirectory();
+    final f = File('${dir.path}/spendsense_expenses.csv');
+    await f.writeAsString(b.toString());
+    await SharePlus.instance.share(
+        ShareParams(files: [XFile(f.path)], subject: 'SpendSense expenses'));
   }
 
   /// Downloads (once) and loads the model, then embeds the example phrases.
@@ -116,13 +255,16 @@ class AppState extends ChangeNotifier {
         try {
           (jsonDecode(await cacheFile.readAsString()) as Map<String, dynamic>)
               .forEach((k, v) {
-            cache[k] = Uint8List.fromList(base64Decode(v as String)).buffer.asFloat32List();
+            cache[k] = Uint8List.fromList(base64Decode(v as String))
+                .buffer
+                .asFloat32List();
           });
         } catch (_) {} // a bad cache is just recomputed
       }
       final c = Classifier(embedder, cache: cache);
       final learned = {
-        for (final e in (await db.examples()).entries) e.key: categoryById(e.value).name
+        for (final e in (await db.examples()).entries)
+          e.key: categoryById(e.value).name
       };
       final all = {..._examples, ...learned}; // what the user taught wins
       var done = 0;
@@ -134,7 +276,8 @@ class AppState extends ChangeNotifier {
         }
       }
       await cacheFile.writeAsString(jsonEncode({
-        for (final e in cache.entries) e.key: base64Encode(e.value.buffer.asUint8List())
+        for (final e in cache.entries)
+          e.key: base64Encode(e.value.buffer.asUint8List())
       }));
       _classifier = c;
       status = ModelStatus.ready;
@@ -179,7 +322,8 @@ class AppState extends ChangeNotifier {
     return Draft(p.amount, category, _cap(phrase), p.date, reason);
   }
 
-  static String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+  static String _cap(String s) =>
+      s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
   /// Saves the expense. If the user changed the category, remember the phrase.
   Future<void> add(Draft d, String rawInput, {String? categoryName}) async {
@@ -191,6 +335,7 @@ class AppState extends ChangeNotifier {
       rawInput: rawInput,
       date: d.date,
     ));
+    unawaited(HapticFeedback.lightImpact());
     if (categoryName != null && categoryName != d.category) {
       await _learn(d.description, cat);
     }
@@ -198,8 +343,12 @@ class AppState extends ChangeNotifier {
   }
 
   /// Saves an edited expense. A changed category teaches the classifier.
-  Future<void> update(Expense old, {required double amount, required Category category, required String description}) async {
-    await db.updateExpense(old.id!, amount: amount, categoryId: category.id, description: description);
+  Future<void> update(Expense old,
+      {required double amount,
+      required Category category,
+      required String description}) async {
+    await db.updateExpense(old.id!,
+        amount: amount, categoryId: category.id, description: description);
     if (category.id != old.categoryId) await _learn(description, category);
     await refresh();
   }

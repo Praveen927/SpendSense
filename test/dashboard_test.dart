@@ -129,7 +129,7 @@ void main() {
       await tester.pumpWidget(const MaterialApp(home: Scaffold(body: DashboardScreen())));
       await settle(tester, find.byType(PieChart));
 
-      expect(find.byType(PieChart), findsNWidgets(2)); // ring + its blurred shadow
+      expect(find.byType(PieChart), findsOneWidget);
       expect(find.byType(BarChart), findsOneWidget);
       expect(find.text('₹600'), findsWidgets); // total
 

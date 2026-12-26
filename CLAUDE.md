@@ -22,11 +22,15 @@ There is no training. Categories are defined by example phrases in `assets/examp
 
 ## UI
 
-Glassmorphism: `lib/theme.dart` (palette, themes), `lib/widgets/glass.dart` (`AppBackground` via `MaterialApp.builder`, `GlassCard`, `GradientButton`, `IconTile`, `GlassNavBar`). `lib/screens/root_shell.dart` holds the Home and Dashboard tabs. Tapping an expense opens `edit_expense_sheet.dart` (words, amount, category; `AppState.update`). Long lists use `GlassCard(blur: false)` for speed. `AppState.dataVersion` tells the Dashboard tab to reload.
+Glassmorphism: `lib/theme.dart` (palette, themes), `lib/widgets/glass.dart` (`AppBackground` via `MaterialApp.builder`, `GlassCard`, `GradientButton`, `IconTile`, `GlassNavBar`). `lib/screens/root_shell.dart` holds four tabs: Home (new entry, totals, latest 5 expenses, "View all"), Transactions (`transactions_screen.dart`: full lazy list, search, category filter), Dashboard, More. The nav bar hides only when a list has really scrolled down (`ScrollUpdateNotification`, past 40 px) and returns on any scroll up. Rows are `widgets/expense_tile.dart`. Tapping an expense opens `edit_expense_sheet.dart` (words, amount, category; `AppState.update`). Long lists use `GlassCard(blur: false)` for speed. `AppState.dataVersion` tells the Dashboard tab to reload.
+
+## More tab
+
+`lib/screens/more_screen.dart`: Budgets (overall limit with `category_id = 0`, plus per category; bar on Home via `widgets/budget_bar.dart`), Recurring (monthly rules; `AppDatabase.applyRecurring` runs from `AppState.refresh()`, once per month, no back-fill of months the app was never opened), Categories (every category expands to show its example phrases: built-in, plus the ones you taught, removable; add words like app names to any category, or while creating one, so the model maps them there; ids above `defaultCategoryCount` = custom, deleting moves expenses to Others), Export CSV (`share_plus`, file in the temp folder). DB is schema v2 (`budgets`, `recurring`). Transactions has a search box and category chips; filtering is SQL (`AppDatabase.expenses(search:, categoryId:)`). "Others" is found by position (`AppState.others`), so never reorder the seeded categories.
 
 ## Dashboard
 
-`lib/screens/dashboard_screen.dart` (second tab): a period filter (`lib/dashboard/period.dart`) and a multi-select category filter drive a donut chart by category and a bar chart by day (by month for "This year"), built with `fl_chart`. All sums come from SQL (`AppDatabase.spendByCategory` / `spendByBucket`); the screen only draws them. Touch a donut slice or a bar for its amount.
+`lib/screens/dashboard_screen.dart` (second tab; reloads on `AppState.dataVersion`): a period filter (`lib/dashboard/period.dart`) and a multi-select category filter drive a donut chart by category and a bar chart by day (by month for "This year"), built with `fl_chart`. All sums come from SQL (`AppDatabase.spendByCategory` / `spendByBucket`); the screen only draws them. Touch a donut slice or a bar for its amount.
 
 ## Reminder and widget
 

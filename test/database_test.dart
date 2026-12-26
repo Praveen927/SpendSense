@@ -52,6 +52,8 @@ void main() {
     await db.addExample('Tooth Removal', cat['Others']!);
     await db.addExample('tooth removal', cat['Health & Medical']!);
     expect((await db.examples())['tooth removal'], cat['Health & Medical']);
+    await db.deleteExample('Tooth Removal');
+    expect((await db.examples()).containsKey('tooth removal'), isFalse);
   });
 
   test('day total counts only that calendar day', () async {
@@ -63,5 +65,56 @@ void main() {
     expect(await db.dayTotal(DateTime(2033, 6, 10)), 150);
     expect(await db.dayTotal(DateTime(2033, 6, 11)), 7);
     expect(await db.monthTotal(DateTime(2033, 6)), 157);
+  });
+
+  test('search matches words (and not SQL wildcards) and filters by category', () async {
+    Future<void> add(String text, String c) => db.insertExpense(Expense(
+        amount: 1, categoryId: cat[c]!, description: text, rawInput: text, date: DateTime(2034, 1, 1)));
+    await add('Dentist 100%', 'Health & Medical');
+    await add('dentist visit', 'Health & Medical');
+    await add('Dinner', 'Food & Dining');
+    Future<int> n({String s = '', int? c}) async =>
+        (await db.expenses(from: DateTime(2034), to: DateTime(2035), search: s, categoryId: c)).length;
+    expect(await n(s: 'DENT'), 2);
+    expect(await n(s: '%'), 1); // a literal percent sign, not "match all"
+    expect(await n(c: cat['Food & Dining']), 1);
+    expect(await n(s: 'dent', c: cat['Food & Dining']), 0);
+  });
+
+  test('budgets: set, replace and remove', () async {
+    await db.setBudget(0, 5000);
+    await db.setBudget(cat['Food & Dining']!, 800);
+    await db.setBudget(0, 6000);
+    expect(await db.budgets(), {0: 6000, cat['Food & Dining']!: 800});
+    await db.setBudget(0, null);
+    expect((await db.budgets()).containsKey(0), isFalse);
+  });
+
+  test('recurring runs once a month, on its day, clamped to short months', () async {
+    await db.addRecurring(Recurring(amount: 500, categoryId: cat['Bills & Utilities']!, description: 'Rent', day: 31));
+    Future<double> feb() => db.monthTotal(DateTime(2035, 2));
+    expect(await db.applyRecurring(DateTime(2035, 2, 27)), 0); // day 28 not reached yet
+    expect(await db.applyRecurring(DateTime(2035, 2, 28)), 1); // 31 clamps to Feb 28
+    expect(await db.applyRecurring(DateTime(2035, 2, 28)), 0); // not twice in a month
+    expect(await feb(), 500);
+    expect(await db.applyRecurring(DateTime(2035, 3, 31)), 1); // next month runs again
+    for (final r in await db.recurring()) {
+      await db.deleteRecurring(r.id!);
+    }
+  });
+
+  test('deleting a custom category moves its expenses to Others', () async {
+    final id = await db.addCategory('Pets', 'pets', '#7C8AFF');
+    expect(Category(id, 'Pets', 'pets', '#7C8AFF').isCustom, isTrue);
+    await db.insertExpense(Expense(
+        amount: 9, categoryId: id, description: 'food', rawInput: 'food', date: DateTime(2036, 1, 1)));
+    await db.addExample('kibble', id);
+    await db.setBudget(id, 100);
+    await db.deleteCategory(id, cat['Others']!);
+    final list = await db.expenses(from: DateTime(2036), to: DateTime(2037));
+    expect(list.single.categoryId, cat['Others']);
+    expect((await db.examples()).containsKey('kibble'), isFalse);
+    expect((await db.budgets()).containsKey(id), isFalse);
+    expect((await db.categories()).length, 7);
   });
 }

@@ -57,4 +57,10 @@ void main() {
       expect(spell.correct('bus 40'), 'bus 40');
     });
   });
+
+  test('splitPhrases cleans, lower-cases and removes duplicates', () {
+    expect(splitPhrases(' Zerodha, groww\nMutual  Fund; zerodha ,, '), ['zerodha', 'groww', 'mutual fund']);
+    expect(splitPhrases('   '), isEmpty);
+    expect(splitPhrases('x' * 41), isEmpty); // too long to be a phrase
+  });
 }

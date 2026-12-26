@@ -61,6 +61,14 @@ void main() {
     expect((await c.classifyEither('doctor fees', 'petrol')).category, 'Health & Medical');
   });
 
+  test('removing a taught phrase makes it unknown again', () async {
+    final c = await make();
+    await c.add('zerodha', 'Investments');
+    expect((await c.classify('zerodha')).category, 'Investments');
+    c.remove('Zerodha');
+    expect((await c.classify('zerodha')).category, isNot('Investments'));
+  });
+
   test('WordPiece splits unknown words into pieces and adds CLS/SEP', () {
     final tok = WordPiece(['[PAD]', '[UNK]', '[CLS]', '[SEP]', 'tooth', 'remov', '##al']);
     expect(tok.encode('Tooth removal'), [2, 4, 5, 6, 3]);

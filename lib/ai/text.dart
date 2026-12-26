@@ -67,3 +67,14 @@ ParsedText parseText(String input, {DateTime? now}) {
   return ParsedText(cleaned, parseAmount(cleaned),
       parseDate(cleaned.toLowerCase(), now ?? DateTime.now()));
 }
+
+/// Splits "zerodha, groww\nmutual fund" into clean lower-case phrases (no duplicates,
+/// at most 40 characters each) for teaching a category.
+List<String> splitPhrases(String input) {
+  final seen = <String>{};
+  for (final raw in input.split(RegExp(r'[,\n;]'))) {
+    final p = raw.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+    if (p.isNotEmpty && p.length <= 40) seen.add(p);
+  }
+  return seen.toList();
+}
