@@ -1,226 +1,98 @@
-# SpendSense — Product Specification & Technical Architecture
+# SpendSense — Product Specification (current state)
 
-> **Vision:** Understand your money without tracking every rupee manually.  
-> **Tagline:** Private. Offline-first. Effortless.
+Last updated: 2026-12-26. This describes what the app does today. Earlier versions of this document described a larger plan (local LLM, budgets, analytics, Q&A); that code was removed in the 0.2.0 rewrite. See "Not built" for what was dropped.
 
----
+## 1. What it is
 
-## 1. Executive Summary
+A tiny, offline expense tracker for Android. You type a normal phrase such as `dentist 4000` or `swigy 250`. The app fixes spelling, finds the amount, picks a spending category, and saves the entry. All data stays on the phone. The only network use is a one-time download of a 23 MB model on first launch.
 
-**SpendSense** is a privacy-first, offline-capable personal finance mobile application built with **Flutter**. It eliminates the friction of traditional form-based expense tracking by pairing **natural-language text input** with a **small, on-device Large Language Model (LLM)**. 
+## 2. User flow
 
-Users simply type everyday sentences like `"Spent ₹250 on lunch"` or `"Paid ₹1,200 for petrol"`. The on-device LLM converts the input into structured data, while deterministic application logic and **SQLite** handle all financial calculations, budgets, reporting, and notifications.
+1. **First launch.** The app starts immediately. A banner shows the model download ("about 23 MB, one time") and then "Getting the model ready…". The app is usable meanwhile; entries are filed under Others until the model is ready.
+2. **Add an expense.** Type into the text box. After a 300 ms pause a preview card shows:
+   - the amount (or "Add an amount"),
+   - the category chip,
+   - `Read as "…"` when spelling was corrected,
+   - a one-line reason, for example `Similar to "dentist" (76%).`
+3. **Change the category** (optional). Tap the chip and pick another. The preview then says "Your choice. I will remember it."
+4. **Add.** The Add button is enabled when an amount above 0 was found. The entry appears in the list and the month total updates.
+5. **Fix later.** Tap an entry to change its category. Swipe it to delete it.
 
-### Core Value Pillars
-* **Zero-Friction Habit Building:** Replaces multi-field forms with single-line natural language.
-* **100% Private & Offline-First:** All financial data and AI inference stay strictly on the user's device. No mandatory account creation or cloud sync required.
-* **Zero Cloud AI Costs:** Running a quantized small LLM locally eliminates ongoing API inference bills, enabling sustainable unit economics.
-* **Deterministic Accuracy:** The LLM *never* performs math or financial reasoning—it strictly handles parsing, categorization, and intent extraction.
+The home screen shows the month total, the input and preview, and the list of the latest 200 expenses.
 
----
+## 3. Categories
 
-## 2. Market Context & Differentiation
+Food & Dining, Travel & Fuel, Shopping, Bills & Utilities, Entertainment, Health & Medical, Others. Groceries are in Food & Dining; subscriptions and EMIs are in Bills & Utilities. Others is also the fallback when nothing matches.
 
-The offline AI expense-tracking space is already active, with existing competitors such as **Laki Money** and **aLike**. Simply having "offline AI" is no longer a standalone moat.
+## 4. How a phrase becomes a category
 
-### How SpendSense Wins: Ease of Use & Retention
-1. **Sub-3-Second Entry Loop:** Launch app $\rightarrow$ type/speak sentence $\rightarrow$ instant preview & auto-save with single-tap undo.
-2. **Habit-First UX:** Designed around daily micro-interactions, streak-friendly check-ins, and calm, non-judgmental nudges rather than cluttered accounting dashboards.
-3. **Predictable Corrections:** When the LLM guesses a category incorrectly, users can override it in one tap, and the app remembers that merchant/keyword locally via deterministic rules before calling the LLM next time.
-4. **India-First Localization (and Extensible):** Native support for INR (`₹`), UPI-style phrasing, regional merchants, and common expense structures (EMIs, rent, recurring bills, fuel).
+Implemented in `AppState.preview` (`lib/state/app_state.dart`).
 
----
+| Step             | File                                     | What happens                                                                                                                                                                                                                                                                                                                                                                                           |
+| ---------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1. Clean         | `lib/ai/text.dart`                       | Removes payment tokens (gpay, phonepe, paytm, upi, imps, neft, txn, utr, bhim, via, using, through), reference numbers and transaction ids of 9+ digits. Extracts the amount (`₹1,200`, `rs 500`, `12k`, or the first number) and a relative date (today, yesterday, day before yesterday, tomorrow). Builds the description by dropping the amount, date and filler words (spent, paid, for, on, a…). |
+| 2. Spell-correct | `lib/ai/symspell.dart`                   | SymSpell, up to 2 edits (words under 4 letters are never changed; 4–5 letters allow 1 edit). Dictionary is `assets/dictionary.json` plus words from the example phrases. A protected list (emi, upi, kfc, hdfc, ola…) is never altered. Only a preview string is corrected; the raw text is saved as typed.                                                                                            |
+| 3. Embed         | `lib/ai/embedder.dart`, `wordpiece.dart` | The description is tokenised (WordPiece) and run through MiniLM-L6 in ONNX Runtime (`flutter_onnxruntime`). The result is a 384-number meaning vector. Inference runs in the plugin's native side, so the UI isolate is not blocked.                                                                                                                                                                   |
+| 4. Match         | `lib/ai/classifier.dart`                 | The vector is compared (cosine similarity) with every example phrase. The category of the closest example wins. A best similarity below 0.45 gives Others.                                                                                                                                                                                                                                             |
 
-## 3. Core Features Breakdown
+There is no training. The model only converts text to vectors; the categories come from the example phrases in `assets/examples.json` (about 160 built-in phrases, including brands such as Swiggy, Zomato, Uber, Netflix, Apollo). The model has no knowledge of the categories themselves, so accuracy depends on how well the examples cover real spending.
 
-### 3.1 Natural-Language Expense Entry
-Users add transactions via a chat-like or spotlight-style input bar.
-* **Examples:**
-  * `"Spent ₹250 on lunch."` $\rightarrow$ Amount: `250`, Category: `Food`, Description: `lunch`, Date: `Today`
-  * `"Paid ₹1,200 for petrol yesterday."` $\rightarrow$ Amount: `1200`, Category: `Travel / Fuel`, Description: `petrol`, Date: `Yesterday`
-  * `"Bought groceries for ₹850"` $\rightarrow$ Amount: `850`, Category: `Groceries`, Description: `groceries`, Date: `Today`
-* **Multi-entry support (Future/Phase 2):** `"Coffee 120 and auto 80"` $\rightarrow$ Splits into two separate transactions.
+### Learning from corrections
 
-### 3.2 Automatic Categorization
-Out-of-the-box support for standard personal finance categories:
-* Food & Dining
-* Groceries
-* Travel & Fuel
-* Shopping
-* Bills & Utilities
-* Entertainment
-* Health & Medical
-* Subscriptions & EMIs
-* Miscellaneous (with custom user categories supported)
+Choosing a different category, in the preview or on a saved entry, stores the phrase in the `examples` table and adds it to the classifier immediately. It applies from then on, including after restart. When a taught phrase has the same text as a built-in one, the taught category wins.
 
-### 3.3 Budget Management
-* Set overall **monthly budgets** and **category-specific limits**.
-* Real-time progress indicators calculated deterministically from SQLite totals.
-* Soft thresholds (e.g., 75% warning, 90% alert, 100% exceeded).
+## 5. The model
 
-### 3.4 Spending Insights & Visual Analytics
-* Clean, glanceable charts (pie/donut for category breakdown, bar/line for daily & monthly trends).
-* Top spending categories, average daily spend, and month-over-month comparisons.
+- **Model:** `sentence-transformers/all-MiniLM-L6-v2`, INT8 build for arm64 (`onnx/model_qint8_arm64.onnx`, 23,026,053 bytes), plus `vocab.txt` (231,508 bytes).
+- **Source:** downloaded over HTTPS from Hugging Face by `lib/ai/model_store.dart` into app support storage (`files/models/`). The download goes to a `.part` file and is renamed only when complete. The model's size and the vocabulary's line count are checked; there is no cryptographic hash.
+- **After the first run** it works fully offline. If the download fails (offline, interrupted), a banner shows the error and a Retry button.
+- **Cache:** embeddings of the example phrases are stored in `files/embeddings.json` (about 330 KB), so later launches skip re-embedding.
 
-### 3.5 Recurring Expenses
-* Track predictable commitments such as rent, OTT subscriptions, gym memberships, and EMIs.
-* Auto-prompt or auto-log recurring transactions on their due dates.
+## 6. Data (SQLite, `spendsense3.db`, version 1)
 
-### 3.6 Smart Local Reminders
-* Proactive notifications via `flutter_local_notifications`:
-  * Upcoming recurring payment reminders (e.g., 2 days before due date).
-  * Budget threshold alerts.
-  * Gentle daily check-in nudges (configurable quiet hours).
+| Table          | Columns                                                                                                |
+| -------------- | ------------------------------------------------------------------------------------------------------ |
+| `categories`   | id, name (unique), icon, color_hex. Seeded with the 7 categories.                                      |
+| `transactions` | id, amount, category_id, description, raw_input (exactly as typed), transaction_date. Indexed by date. |
+| `examples`     | phrase (primary key, lower-case), category_id. The phrases the user taught.                            |
 
-### 3.7 Personal Finance Queries (Q&A)
-* Users ask natural-language questions about their own data:
-  * `"How much did I spend on food this month?"`
-  * `"What was my biggest expense last week?"`
-  * `"How much budget is left for shopping?"`
-* **How it works:** The LLM extracts the *intent* and *parameters* (category, date range, metric), Dart code runs a parameterized SQLite query, and the app formats a clear human-readable answer.
+The month total is computed in SQL (`AppDatabase.monthTotal`). Data from earlier versions was in `spendsense.db` and is not read by this version.
 
-### 3.8 Unusual Spending Alerts
-* Statistical/rule-based anomaly detection (e.g., flagging a transaction that exceeds $2\times$ the rolling average for that category or a sudden spike in weekly spend).
-* Purely deterministic math—zero LLM hallucination risk.
+## 7. Measured behaviour
 
----
+Measured on one Android phone (arm64) in a debug build:
 
-## 4. Hybrid AI Architecture (Local LLM + Deterministic Logic)
+- Per entry, from typing to category: 26–44 ms.
+- Launch with the model already downloaded: model ready in about 1.8 s.
+- First run: download plus embedding finished in about a minute (from file timestamps, not a controlled measurement).
+- Accuracy: a Python prototype using the same model with about 10 examples per category scored 18 of 22 on a hand-made list of held-out phrases (with spell-correction and a 0.45 cutoff). On-device accuracy has not been measured systematically; only a few entries ("tooth", "toothbrush") have been run so far.
 
-A key design principle of SpendSense is **strict separation of concerns**: the LLM acts strictly as a *Natural Language Interface*, while Dart + SQLite act as the *Source of Truth*.
+## 8. Known limitations
 
-### Responsibilities Matrix
+- **Android arm64 only.** The model file is the arm64 build; an x86 emulator will not run it. Web and iOS are not set up.
+- **One expense per entry**, and the first number in the text is taken as the amount.
+- **Rupees only.** There is no currency detection.
+- **Weak spots of nearest-example matching.** It cannot reason about everyday items that no example resembles. A toothbrush went to Health & Medical because the closest phrase was "dentist". Fix by teaching it once or adding example phrases.
+- **No undo for delete**, no editing of an entry's amount or text, and no pagination beyond the latest 200 entries.
+- **Depends on Hugging Face** being reachable on first launch.
 
-| Task | Handled By | Responsibility |
-| :--- | :--- | :--- |
-| **Expense Extraction** | On-Device LLM | Identify amount, merchant/description, currency, and relative date expressions (`"yesterday"`, `"last Friday"`). |
-| **Categorization** | Hybrid (Rule Cache $\rightarrow$ LLM) | Predict expense category based on description and user history. |
-| **Intent Detection** | On-Device LLM | Classify input as `LOG_EXPENSE`, `QUERY_SPEND`, `SET_BUDGET`, or `UNKNOWN`. |
-| **Normalization** | On-Device LLM | Output strict, schema-validated JSON from messy user text. |
-| **Calculations & Math** | Deterministic (Dart/SQLite) | Sums, averages, remaining budgets, percentages, and anomaly thresholds. |
-| **Storage & Queries** | Deterministic (SQLite) | ACID-compliant transaction persistence, indexing, and date-range aggregation. |
-| **Notifications** | Deterministic (Local Notifications) | Scheduling and triggering alerts based on exact rules. |
+## 9. Not built (removed in the 0.2.0 rewrite)
 
-### Sample LLM JSON Contract
+Budgets and alerts, charts and analytics, the Ask-SpendSense Q&A, recurring expenses, local reminders, JSON backup, and the on-device Qwen LLM. Earlier versions of this document specified them; the code is still in git at commit `2ce2dc1`, the last commit before the rewrite.
 
-**Input:** `"Paid ₹1,200 for petrol yesterday"`  
-**LLM Structured Output:**
-```json
-{
-  "intent": "LOG_EXPENSE",
-  "amount": 1200,
-  "currency": "INR",
-  "category": "Travel",
-  "description": "Petrol",
-  "relative_date": "yesterday",
-  "confidence": 0.96
-}
-```
+## 10. Possible next steps
 
-**Input:** `"How much did I spend on food this month?"`  
-**LLM Structured Output:**
-```json
-{
-  "intent": "QUERY_SPEND",
-  "category": "Food",
-  "time_range": "current_month",
-  "aggregation": "SUM"
-}
-```
+1. Broader example phrases per category, including everyday items and short category descriptions.
+2. A small trained classifier on top of the same vectors, using the user's own corrections as labelled data.
+3. An optional small LLM used only when the match is weak (below about 60% similarity).
+4. Bring back budgets and a monthly summary, computed from SQLite.
 
----
+## 11. Project layout and tests
 
-## 5. Technology Stack
-
-| Layer | Technology | Rationale |
-| :--- | :--- | :--- |
-| **Mobile Framework** | **Flutter** | Single codebase for Android/iOS, high-performance rendering, rich animation support for effortless UX. |
-| **State Management** | **BLoC (`flutter_bloc`)** | Predictable, testable state transitions ideal for coordinating async LLM inference, DB writes, and UI updates. |
-| **Local Database** | **SQLite (`sqflite` / `drift`)** | Lightweight, battle-tested, fast local aggregations, zero network dependency. |
-| **On-Device AI** | **Quantized Small LLM** | Runs offline via `llama.cpp` / ONNX / MediaPipe bindings (e.g., 0.5B–1.5B parameter quantized model such as Q4_K_M). |
-| **Notifications** | **Local Notifications** | Scheduled offline reminders without requiring push-notification servers or Firebase. |
-| **Data Visualization** | **Flutter Charts (`fl_chart`)** | Customizable, interactive pie, bar, and line charts matching the minimalist UI. |
-
----
-
-## 6. Database Schema (SQLite Blueprint)
-
-A minimal, normalized schema to support all core features:
-
-* **`transactions`**
-  * `id` (INTEGER PK, AUTOINCREMENT)
-  * `amount` (REAL, NOT NULL)
-  * `category_id` (INTEGER FK)
-  * `description` (TEXT)
-  * `raw_input` (TEXT — original natural-language string)
-  * `transaction_date` (TEXT — ISO 8601)
-  * `created_at` (TEXT — ISO 8601)
-  * `is_recurring` (INTEGER — boolean flag)
-
-* **`categories`**
-  * `id` (INTEGER PK)
-  * `name` (TEXT, UNIQUE)
-  * `icon` (TEXT)
-  * `color_hex` (TEXT)
-
-* **`budgets`**
-  * `id` (INTEGER PK)
-  * `category_id` (INTEGER FK, NULL for overall monthly budget)
-  * `monthly_limit` (REAL)
-  * `month_year` (TEXT — e.g., `2026-12`)
-
-* **`recurring_rules`**
-  * `id` (INTEGER PK)
-  * `title` (TEXT)
-  * `amount` (REAL)
-  * `category_id` (INTEGER FK)
-  * `frequency` (TEXT — `monthly`, `weekly`, `yearly`)
-  * `next_due_date` (TEXT)
-
-* **`keyword_rules`** *(Fast-path deterministic cache)*
-  * `keyword` (TEXT PK)
-  * `category_id` (INTEGER FK)
-  * `usage_count` (INTEGER)
-
----
-
-## 7. Key Technical Risks & Mitigations
-
-| Risk | Impact | Mitigation |
-| :--- | :--- | :--- |
-| **LLM App Size & Download** | High initial download size may deter users. | Keep base app lightweight; download quantized model weights on first launch or use platform-native runtime where available. |
-| **Inference Latency on Low-End Devices** | Slow parsing breaks the "effortless" promise. | Use a **Regex/Rule Fast-Path** for simple inputs (`"lunch 250"`) and user keyword cache; invoke the LLM only when input is ambiguous or conversational. |
-| **Malformed JSON Output** | Crashes or failed expense saves. | Enforce grammar-constrained decoding / JSON schema validation + graceful fallback to a quick-edit bottom sheet. |
-| **Data Loss (Offline-Only)** | Users lose history if they switch phones. | Offer encrypted local **Export/Import** (JSON/CSV backup) that users can save manually to Google Drive/iCloud/local storage. |
-
----
-
-## 8. Phased Roadmap
-
-### Phase 1: MVP (Habit & Core Loop)
-* Natural-language expense entry with hybrid rule + local LLM parser.
-* SQLite transaction ledger with category management.
-* Basic monthly & category-wise budgets.
-* Simple spending overview charts.
-* CSV/JSON manual backup export.
-
-### Phase 2: Intelligence & Retention
-* Personal finance Q&A (`"How much did I spend on..."`).
-* Recurring expenses (rent, EMIs, subscriptions) + smart local reminders.
-* Unusual spending alerts (statistical deviation detection).
-* One-tap category correction that trains the local keyword cache.
-
-### Phase 3: Polish & Delight
-* Home screen quick-entry widget (Android/iOS).
-* Voice-to-text offline input feeding directly into the parser.
-* Multi-transaction parsing from a single sentence.
-* Custom themes and dark mode refinements.
-
----
-
-## 9. Success Metrics (North Star & Retention)
-
-Since SpendSense is privacy-first and offline, metrics can be evaluated via local usability testing or opt-in anonymous telemetry:
-* **Time-to-Log (TTL):** Target **< 3 seconds** from opening the app to saving an expense.
-* **Habit Retention (D7 / D30):** Percentage of users still logging at least 3 expenses/week.
-* **Auto-Categorization Accuracy:** Percentage of transactions saved without manual category override (target **> 90%** after 2 weeks of keyword caching).
+- `lib/ai/`: `text.dart`, `symspell.dart`, `wordpiece.dart`, `embedder.dart`, `classifier.dart`, `model_store.dart`
+- `lib/state/app_state.dart`: the single `ChangeNotifier` that ties it together
+- `lib/data/app_database.dart`, `lib/models/models.dart`
+- `lib/screens/home_screen.dart`: the only screen
+- `assets/examples.json`, `assets/dictionary.json`
+- Tests (`flutter test`, 13 passing): `text_test.dart` (payment-token stripping, amounts, dates, spelling), `classifier_test.dart` (nearest-example logic with a fake embedder, WordPiece), `database_test.dart` (categories, SQL month total, category change, taught phrases). The real ONNX model is not covered by tests; it only runs on a device.
+- Debug logging: each preview prints `[SpendSense] "<text>" -> read=… => <category> | <reason> | <ms>`. These lines print in release builds too and should be gated before release.

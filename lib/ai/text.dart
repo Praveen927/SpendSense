@@ -1,0 +1,69 @@
+/// Deterministic text clean-up: payment tokens, amount, date, description.
+class ParsedText {
+  final String cleaned; // payment-rail tokens and reference numbers removed
+  final double? amount;
+  final DateTime date;
+  const ParsedText(this.cleaned, this.amount, this.date);
+
+  /// The words that describe what was bought (no amount, date or filler).
+  String get description => _describe(cleaned);
+}
+
+final _refNo = RegExp(
+    r'\b(?:ref(?:erence)?|txn|utr)\s*(?:no\.?|id|number)?\s*[:#]?\s*[a-z0-9]{6,}\b',
+    caseSensitive: false);
+final _rails = RegExp(
+    r'\b(?:google\s*pay|gpay|phonepe|paytm|bhim|upi|imps|neft|rtgs|txn|utr|via|using|through)\b',
+    caseSensitive: false);
+final _longDigits = RegExp(r'\b\d{9,}\b'); // transaction ids
+final _currencyPrefixed = RegExp(
+    r'(?:₹|rs\.?|inr)\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*([kK])?',
+    caseSensitive: false);
+final _plainNumber =
+    RegExp(r'([0-9][0-9,]*(?:\.[0-9]+)?)\s*([kK])?', caseSensitive: false);
+
+double? parseAmount(String text) {
+  final m = _currencyPrefixed.firstMatch(text) ?? _plainNumber.firstMatch(text);
+  if (m == null) return null;
+  var v = double.tryParse(m.group(1)!.replaceAll(',', ''));
+  if (v == null) return null;
+  if (m.group(2) != null) v *= 1000;
+  return v;
+}
+
+DateTime parseDate(String lower, DateTime now) {
+  final today = DateTime(now.year, now.month, now.day);
+  if (lower.contains('day before yesterday')) {
+    return today.subtract(const Duration(days: 2));
+  }
+  if (lower.contains('yesterday')) return today.subtract(const Duration(days: 1));
+  if (lower.contains('tomorrow')) return today.add(const Duration(days: 1));
+  return today;
+}
+
+String _describe(String text) => text
+    .replaceAll(_currencyPrefixed, ' ')
+    .replaceAll(RegExp(r'\b(rs\.?|rupees|inr)\b', caseSensitive: false), ' ')
+    .replaceAll(
+        RegExp(r'\b(today|yesterday|tomorrow|day before yesterday)\b',
+            caseSensitive: false),
+        ' ')
+    .replaceAll(
+        RegExp(r'\b(spent|paid|bought|purchase[ds]?|for|on|at|the|a|an|my)\b',
+            caseSensitive: false),
+        ' ')
+    .replaceAll(RegExp(r'\b[0-9][0-9,]*(\.[0-9]+)?[kK]?\b'), ' ')
+    .replaceAll(RegExp(r'[₹.,!?]'), ' ')
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .trim();
+
+ParsedText parseText(String input, {DateTime? now}) {
+  final cleaned = input
+      .replaceAll(_refNo, ' ')
+      .replaceAll(_rails, ' ')
+      .replaceAll(_longDigits, ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+  return ParsedText(cleaned, parseAmount(cleaned),
+      parseDate(cleaned.toLowerCase(), now ?? DateTime.now()));
+}

@@ -1,0 +1,197 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart' show ChangeNotifier, debugPrint;
+import 'package:flutter/services.dart' show rootBundle;
+
+import '../ai/classifier.dart';
+import '../ai/embedder.dart';
+import '../ai/model_store.dart';
+import '../ai/symspell.dart';
+import '../ai/text.dart';
+import '../data/app_database.dart';
+import '../models/models.dart';
+
+enum ModelStatus { downloading, loading, ready, failed }
+
+/// What the app understood from the typed text.
+class Draft {
+  final double? amount;
+  final String category;
+  final String description;
+  final String preview; // spell-corrected text
+  final DateTime date;
+  final String reason;
+  const Draft(this.amount, this.category, this.description, this.preview,
+      this.date, this.reason);
+}
+
+class AppState extends ChangeNotifier {
+  AppState._();
+  static final AppState instance = AppState._();
+
+  final db = AppDatabase.instance;
+  final _store = ModelStore();
+
+  ModelStatus status = ModelStatus.downloading;
+  double progress = 0; // download, then example embedding
+  String? error;
+
+  List<Category> categories = [];
+  List<Expense> expenses = [];
+  double monthTotal = 0;
+
+  SymSpell? _spell;
+  Classifier? _classifier;
+  Map<String, String> _examples = {}; // built-in phrase -> category name
+
+  Category categoryById(int id) =>
+      categories.firstWhere((c) => c.id == id, orElse: () => categories.last);
+  Category categoryByName(String n) =>
+      categories.firstWhere((c) => c.name == n, orElse: () => categories.last);
+
+  Future<void> init() async {
+    categories = await db.categories();
+    final raw = jsonDecode(await rootBundle.loadString('assets/examples.json'))
+        as Map<String, dynamic>;
+    _examples = {
+      for (final e in raw.entries)
+        for (final p in (e.value as List)) (p as String).toLowerCase(): e.key
+    };
+    final dict = <String, int>{
+      for (final e in jsonDecode(await rootBundle.loadString('assets/dictionary.json'))
+          .entries)
+        e.key as String: e.value as int,
+    };
+    for (final p in _examples.keys) {
+      for (final w in p.split(RegExp(r'[^a-z0-9]+'))) {
+        if (w.length >= 3) dict.putIfAbsent(w, () => 500);
+      }
+    }
+    _spell = SymSpell(dict, protectedWords: SymSpell.defaultProtected);
+    await refresh();
+    unawaited(startModel());
+  }
+
+  Future<void> refresh() async {
+    expenses = await db.expenses(limit: 200);
+    monthTotal = await db.monthTotal(DateTime.now());
+    notifyListeners();
+  }
+
+  /// Downloads (once) and loads the model, then embeds the example phrases.
+  Future<void> startModel() async {
+    try {
+      final total = Stopwatch()..start();
+      error = null;
+      status = ModelStatus.downloading;
+      progress = 0;
+      notifyListeners();
+      final (model, vocab) = await _store.ensure((p) {
+        progress = p;
+        notifyListeners();
+      });
+
+      debugPrint('[SpendSense] model files ready after ${total.elapsedMilliseconds}ms');
+      status = ModelStatus.loading;
+      progress = 0;
+      notifyListeners();
+      final embedder = await OnnxEmbedder.load(model, vocab);
+      final cacheFile = await _store.cacheFile();
+      final cache = <String, Float32List>{};
+      if (await cacheFile.exists()) {
+        try {
+          (jsonDecode(await cacheFile.readAsString()) as Map<String, dynamic>)
+              .forEach((k, v) {
+            cache[k] = Uint8List.fromList(base64Decode(v as String)).buffer.asFloat32List();
+          });
+        } catch (_) {} // a bad cache is just recomputed
+      }
+      final c = Classifier(embedder, cache: cache);
+      final learned = {
+        for (final e in (await db.examples()).entries) e.key: categoryById(e.value).name
+      };
+      final all = {..._examples, ...learned}; // what the user taught wins
+      var done = 0;
+      for (final e in all.entries) {
+        await c.add(e.key, e.value);
+        if (++done % 10 == 0) {
+          progress = done / all.length;
+          notifyListeners();
+        }
+      }
+      await cacheFile.writeAsString(jsonEncode({
+        for (final e in cache.entries) e.key: base64Encode(e.value.buffer.asUint8List())
+      }));
+      _classifier = c;
+      status = ModelStatus.ready;
+      debugPrint('[SpendSense] ready: ${c.size} examples, total ${total.elapsedMilliseconds}ms');
+    } catch (e) {
+      error = '$e';
+      status = ModelStatus.failed;
+      debugPrint('[SpendSense] model setup failed: $e');
+    }
+    notifyListeners();
+  }
+
+  Future<Draft?> preview(String text) async {
+    final sw = Stopwatch()..start();
+    final p = parseText(text);
+    if (p.cleaned.isEmpty) return null;
+    final corrected = _spell?.correct(p.cleaned) ?? p.cleaned;
+    final desc = ParsedText(corrected, null, p.date).description;
+    final phrase = desc.isEmpty ? corrected : desc;
+
+    var category = 'Others';
+    var reason = 'The model is still getting ready, so Others for now.';
+    final c = _classifier;
+    if (c != null) {
+      final r = await c.classify(phrase);
+      category = r.category;
+      reason = r.matched == null
+          ? 'Nothing to compare with, so Others.'
+          : r.similarity >= c.threshold
+              ? 'Similar to "${r.matched}" (${(r.similarity * 100).round()}%).'
+              : 'Not close to anything I know, so Others.';
+    }
+    debugPrint('[SpendSense] "$text" -> read="$corrected" phrase="$phrase" '
+        '=> $category | $reason | ${sw.elapsedMilliseconds}ms');
+    return Draft(p.amount, category, _cap(phrase), corrected, p.date, reason);
+  }
+
+  static String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+
+  /// Saves the expense. If the user changed the category, remember the phrase.
+  Future<void> add(Draft d, String rawInput, {String? categoryName}) async {
+    final cat = categoryByName(categoryName ?? d.category);
+    await db.insertExpense(Expense(
+      amount: d.amount ?? 0,
+      categoryId: cat.id,
+      description: d.description,
+      rawInput: rawInput,
+      date: d.date,
+    ));
+    if (categoryName != null && categoryName != d.category) {
+      await _learn(d.description, cat);
+    }
+    await refresh();
+  }
+
+  Future<void> changeCategory(Expense e, Category c) async {
+    await db.setExpenseCategory(e.id!, c.id);
+    await _learn(e.description, c);
+    await refresh();
+  }
+
+  Future<void> delete(Expense e) async {
+    await db.deleteExpense(e.id!);
+    await refresh();
+  }
+
+  Future<void> _learn(String phrase, Category c) async {
+    if (phrase.trim().isEmpty) return;
+    await db.addExample(phrase, c.id);
+    await _classifier?.add(phrase, c.name);
+  }
+}

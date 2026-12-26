@@ -1,35 +1,33 @@
 # SpendSense
 
-Private, offline-first expense tracker (Flutter). Users type sentences like "Spent ₹250 on lunch"; the app turns them into structured expenses stored in local SQLite. Currency is Indian rupees. Product spec: `spendsense_product_specification.md`; UI mockup: `idea.html`.
+Tiny offline expense tracker (Flutter, Android). Type "dentist 4000"; it is filed under a category using a small on-device embedding model. Currency is Indian rupees. Money data never leaves the phone.
 
 ## Commands
 
 ```bash
 flutter pub get
-flutter run                # Android device/emulator (arm64, minSdk 30)
-flutter run -d chrome      # web preview: rules only, no LLM
-flutter test               # test/database_test.dart, test/rule_parser_test.dart
-flutter analyze            # lints: analysis_options.yaml (flutter_lints)
+flutter run                # Android device (the model is arm64-only)
+flutter test               # test/text_test.dart, classifier_test.dart, database_test.dart
+flutter analyze
 ```
 
-## Architecture
+## How it works
 
-- `lib/main.dart`: entry. On web it swaps in `databaseFactoryFfiWeb` (SQLite WASM, `web/sqlite3.wasm`, `web/sqflite_sw.js`), then `AppController.instance.init()`.
-- `lib/state/app_controller.dart`: singleton `ChangeNotifier`, the only app state. No other state-management package.
-- `lib/data/app_database.dart`: singleton `AppDatabase.instance` (sqflite). Schema version 1, seeded with 9 default categories.
-- `lib/ai/`: hybrid parsing, in order:
-  1. `rule_parser.dart`: deterministic rules (fast path).
-  2. Learned keyword cache (in `ai_service.dart`, via the DB).
-  3. `local_llm.dart`: on-device Qwen3 0.6B via `flutter_edge_ai` + LiteRT-LM. Used only when rules fail.
-  `ParsedDraft.source` records which tier produced a result ("rule", "keyword cache", "local AI", "fallback").
-- `lib/ai/model_config.dart`: the single place to change the model. The model is not bundled; it downloads once on first launch.
-- `lib/screens/`: `root_shell` (navigation), `home`, `analytics`, `ask`, `model_setup`, `settings`. `lib/widgets/charts.dart` uses custom painters (no chart package).
+`AppState.preview(text)` in `lib/state/app_state.dart`:
+1. `lib/ai/text.dart`: strip UPI/gpay/txn tokens, extract amount, date, description.
+2. `lib/ai/symspell.dart`: spell-correct to a preview string (`assets/dictionary.json` + words from the examples). Raw input is stored untouched.
+3. `lib/ai/classifier.dart`: embed the description with MiniLM-L6 (`embedder.dart`, ONNX Runtime via `flutter_onnxruntime`) and take the category of the nearest example phrase. Similarity below 0.45 means `Others`.
+
+There is no training. Categories are defined by example phrases in `assets/examples.json`. A one-tap category fix stores the phrase in the `examples` table and adds it to the classifier, so it learns the user's wording.
+
+## Model
+
+`lib/ai/model_store.dart` downloads `model_qint8_arm64.onnx` (~23 MB, size-checked) and `vocab.txt` from Hugging Face on first launch into app support storage, then works offline. Embeddings of the examples are cached in `embeddings.json` there.
 
 ## Rules to keep
 
-- The LLM never does math. Totals, budgets and answers come from SQLite queries in `AppDatabase`; the LLM only extracts fields or search parameters as JSON.
-- Money data stays on-device. No network calls except the one-time model download.
-- LLM output is untrusted: category must be one of the 9 defaults, amount may be 0, `relative_date` is only today/yesterday/tomorrow. Keep the fallback path working.
-- Web has no LLM. Anything new in `lib/ai/` must degrade to rules-only on web.
-- Tests use `sqflite_common_ffi` and delete `spendsense.db` in `setUpAll`; `LocalLlm()` is constructed but never initialised in tests.
-- Run `flutter test` after changing the parser, DB or `AiService`.
+- The model only picks a category. Totals come from SQL in `AppDatabase`.
+- Never block the UI: embedding runs in the ONNX plugin's native side; keep calls async.
+- The UI must stay usable while the model is downloading (category falls back to `Others`).
+- Tests use a fake `Embedder` and `sqflite_common_ffi` with their own temp database folder (test files run in parallel).
+- Run `flutter test` after changing parsing, classifier or the database.

@@ -1,0 +1,53 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:spendsense/ai/symspell.dart';
+import 'package:spendsense/ai/text.dart';
+
+void main() {
+  group('parseText', () {
+    test('strips UPI rails and transaction ids, keeps the real amount', () {
+      final p = parseText('Paid via GPay UPI txn 123456789012 Swiggy 250');
+      expect(p.cleaned, 'Paid Swiggy 250');
+      expect(p.amount, 250);
+      expect(p.description, 'Swiggy');
+      final q = parseText('PhonePe ref no AB12CD34EF zomato 300');
+      expect(q.cleaned, 'zomato 300');
+      expect(q.amount, 300);
+    });
+
+    test('amount forms and relative dates', () {
+      expect(parseText('Spent ₹1,200 on petrol').amount, 1200);
+      expect(parseText('rent 12k').amount, 12000);
+      final now = DateTime(2026, 12, 24);
+      expect(parseText('lunch 100 yesterday', now: now).date, DateTime(2026, 12, 23));
+      expect(parseText('lunch 100', now: now).date, DateTime(2026, 12, 24));
+    });
+
+    test('description drops amount, date and filler words', () {
+      expect(parseText('Paid 4000 for tooth removal yesterday').description,
+          'tooth removal');
+    });
+  });
+
+  group('spell correction', () {
+    final dict = <String, int>{
+      for (final e in jsonDecode(File('assets/dictionary.json').readAsStringSync()).entries)
+        e.key as String: e.value as int,
+      'swiggy': 800,
+    };
+    final spell = SymSpell(dict, protectedWords: SymSpell.defaultProtected);
+
+    test('fixes typos', () {
+      expect(spell.correct('swigy 250'), 'swiggy 250');
+      expect(spell.correct('resturant dinnr 400'), 'restaurant dinner 400');
+      expect(spell.correct('medcine 200'), 'medicine 200');
+    });
+
+    test('leaves protected words, short words and numbers alone', () {
+      expect(spell.correct('emi 5000'), 'emi 5000');
+      expect(spell.correct('bus 40'), 'bus 40');
+    });
+  });
+}
