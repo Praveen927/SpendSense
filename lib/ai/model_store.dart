@@ -5,8 +5,10 @@ import 'package:path_provider/path_provider.dart';
 /// Downloads the small embedding model once, then it works fully offline.
 /// MiniLM-L6 INT8 for arm64 (~23 MB) + its vocabulary (~230 KB).
 class ModelStore {
+  // Pinned to a commit so an upstream change cannot silently swap the files.
+  static const _revision = '1110a243fdf4706b3f48f1d95db1a4f5529b4d41';
   static const _base =
-      'https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/main/';
+      'https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/$_revision/';
   static const _modelUrl = '${_base}onnx/model_qint8_arm64.onnx';
   static const _vocabUrl = '${_base}vocab.txt';
   static const _modelBytes = 23026053; // integrity check instead of a hash
@@ -58,7 +60,8 @@ class ModelStore {
       final total = res.contentLength;
       var got = 0;
       final sink = part.openWrite();
-      await for (final chunk in res) {
+      // A connection that goes silent must fail, not spin forever.
+      await for (final chunk in res.timeout(const Duration(seconds: 30))) {
         sink.add(chunk);
         got += chunk.length;
         if (total > 0) onProgress(got / total);

@@ -14,6 +14,7 @@ class AppDatabase {
   Future<Database> _open() async => openDatabase(
         p.join(await getDatabasesPath(), 'spendsense3.db'),
         version: 1,
+        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onCreate: (db, _) async {
           await db.execute('''CREATE TABLE categories (
             id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE NOT NULL,
@@ -79,17 +80,21 @@ class AppDatabase {
     return rows.map(Expense.fromMap).toList();
   }
 
-  /// Total spent in [month]'s calendar month, computed in SQL.
-  Future<double> monthTotal(DateTime month) async {
+  Future<double> _sum(DateTime from, DateTime to) async {
     final r = await (await db).rawQuery(
         'SELECT COALESCE(SUM(amount), 0) AS t FROM transactions '
         'WHERE transaction_date >= ? AND transaction_date < ?',
-        [
-          DateTime(month.year, month.month).toIso8601String(),
-          DateTime(month.year, month.month + 1).toIso8601String(),
-        ]);
+        [from.toIso8601String(), to.toIso8601String()]);
     return (r.first['t'] as num).toDouble();
   }
+
+  /// Total spent in [month]'s calendar month, computed in SQL.
+  Future<double> monthTotal(DateTime month) =>
+      _sum(DateTime(month.year, month.month), DateTime(month.year, month.month + 1));
+
+  /// Total spent on [day]'s calendar day.
+  Future<double> dayTotal(DateTime day) =>
+      _sum(DateTime(day.year, day.month, day.day), DateTime(day.year, day.month, day.day + 1));
 
   Future<void> addExample(String phrase, int categoryId) async =>
       (await db).insert('examples',

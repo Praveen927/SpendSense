@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Colors taken from the idea.html dark mockup.
+/// App colors (dark theme).
 class AppColors {
   static const bg = Color(0xFF0B0F14);
   static const card = Color(0xFF141A22);

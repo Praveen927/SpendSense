@@ -1,68 +1,35 @@
 # SpendSense
 
-Private, offline-first expense tracker for Android/iOS, built with Flutter.
+A tiny offline expense tracker for Android. Type `dentist 4000` or `swigy 250`; SpendSense fixes the spelling, finds the amount and files the expense under a category. Your data never leaves the phone.
 
-Type normal sentences like `Spent ₹250 on lunch` or `Paid ₹1,200 for petrol yesterday`.
-The app turns them into structured expenses. All money data stays on the phone in SQLite.
-A small AI model (Qwen3 0.6B) runs on the device and is downloaded once on first launch.
+- **Smart entry:** payment tokens (UPI, GPay…) and transaction ids are ignored, typos are corrected, and a small on-device model (MiniLM, 23 MB, downloaded once) picks the category. It learns from your corrections.
+- **Daily reminder:** one notification at 8 PM to check your spending and add entries.
+- **Home-screen widget:** today's and this month's spending. Tap it to add an expense.
 
-## MVP features
-
-- Natural-language expense entry with live preview and one-tap undo
-- Rule fast-path + learned keyword cache + local LLM parser (`lib/ai/`)
-- SQLite ledger with default categories and custom category fixes
-- Monthly overall budget and per-category budgets with 75% / 90% / 100% states
-- Spending pace chart (line with forecast) and category donut chart
-- Ask SpendSense: spending questions and unusual-spending alerts (all math from SQLite)
-- JSON backup export
-- Dark UI from `idea.html`
-
-## Stack
-
-- Flutter, Material 3 dark theme
-- `flutter_edge_ai` + `flutter_edge_ai_litertlm` (LiteRT-LM engine, `.litertlm` model)
-- `sqflite`, `shared_preferences`, `intl`
-- State: `ChangeNotifier` (`lib/state/app_controller.dart`)
-- Charts: custom painters (no chart package)
+See [spendsense_product_specification.md](spendsense_product_specification.md) for how it works and [CLAUDE.md](CLAUDE.md) for the code layout.
 
 ## Run
 
 ```bash
 flutter pub get
-flutter run            # Android device/emulator (arm64, Android 11 / API 30+)
-flutter run -d chrome  # web preview (rules only; model runs on phones)
-flutter test           # parser + SQLite/AI service tests
+flutter run          # a physical arm64 Android phone (the model is arm64-only)
+flutter test
+flutter analyze
 ```
 
-Requirements for the on-device model:
+The first launch needs internet to download the model from Hugging Face; after that everything works offline.
 
-- Android `minSdk 30`, arm64-v8a
-- `INTERNET` permission for the one-time model download
+## Release build
 
-## Model
-
-The model is NOT in git and NOT bundled in the APK. On first launch the app
-downloads `Qwen3-0.6B.litertlm` (~614 MB) from Hugging Face with a progress bar,
-then works offline. Change the model in `lib/ai/model_config.dart`.
-
-## Layout
-
-```
-lib/
-  main.dart
-  theme.dart
-  models/models.dart
-  data/app_database.dart
-  ai/model_config.dart     model URL/name in one place
-  ai/local_llm.dart        download + one-shot generation
-  ai/rule_parser.dart      deterministic parser
-  ai/ai_service.dart       hybrid parse + Ask answers (SQL math)
-  state/app_controller.dart
-  screens/                 home, ask, analytics, settings, model setup
-  widgets/                 cards, pace line chart, donut chart
+```bash
+flutter build apk --release        # or: flutter build appbundle
 ```
 
-## Spec and design
+Create `android/key.properties` (git-ignored) to sign with your own key; without it the build is signed with the debug key and cannot be published:
 
-- `spendsense_product_specification.md` — product spec
-- `idea.html` — visual design reference
+```properties
+storeFile=/absolute/path/to/upload.jks
+storePassword=...
+keyAlias=...
+keyPassword=...
+```

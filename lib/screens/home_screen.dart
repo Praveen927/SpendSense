@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:home_widget/home_widget.dart';
 
 import '../models/models.dart';
 import '../state/app_state.dart';
@@ -13,25 +14,44 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final _input = TextEditingController();
+  final _focus = FocusNode();
+  StreamSubscription<Uri?>? _widgetTaps;
   final _app = AppState.instance;
   Timer? _debounce;
   Draft? _draft;
   String? _picked; // category the user chose over the suggestion
+  bool _saving = false;
 
   @override
   void initState() {
     super.initState();
     _app.addListener(_onApp);
+    WidgetsBinding.instance.addObserver(this);
+    // Opened from the home-screen widget: go straight to typing a new entry.
+    HomeWidget.initiallyLaunchedFromHomeWidget().then((uri) {
+      if (uri != null && mounted) _focus.requestFocus();
+    });
+    _widgetTaps = HomeWidget.widgetClicked.listen((_) => _focus.requestFocus());
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _app.removeListener(_onApp);
     _debounce?.cancel();
+    _widgetTaps?.cancel();
+    _focus.dispose();
     _input.dispose();
     super.dispose();
+  }
+
+  // Back from the background (maybe after midnight): refresh the day/month
+  // totals and the widget.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _app.refresh();
   }
 
   void _onApp() {
@@ -73,9 +93,15 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _save() async {
     final d = _draft;
-    if (d == null || d.amount == null || d.amount! <= 0) return;
+    if (_saving || d == null || d.amount == null || d.amount! <= 0) return;
+    _saving = true;
     final text = _input.text.trim();
-    await _app.add(d, text, categoryName: _picked);
+    try {
+      await _app.add(d, text, categoryName: _picked);
+    } finally {
+      _saving = false;
+    }
+    if (!mounted) return;
     _input.clear();
     setState(() {
       _draft = null;
@@ -94,9 +120,13 @@ class _HomeScreenState extends State<HomeScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
           child: Row(children: [
+            const Text('Today  ', style: TextStyle(color: AppColors.muted)),
+            Text(formatInr(_app.dayTotal),
+                style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(width: 20),
             const Text('This month  ', style: TextStyle(color: AppColors.muted)),
             Text(formatInr(_app.monthTotal),
-                style: Theme.of(context).textTheme.headlineMedium),
+                style: Theme.of(context).textTheme.titleMedium),
           ]),
         ),
         Padding(
@@ -105,6 +135,7 @@ class _HomeScreenState extends State<HomeScreen> {
             Expanded(
               child: TextField(
                 controller: _input,
+                focusNode: _focus,
                 onChanged: _onChanged,
                 onSubmitted: (_) => _save(),
                 textInputAction: TextInputAction.done,
@@ -196,7 +227,15 @@ class _HomeScreenState extends State<HomeScreen> {
         return Dismissible(
           key: ValueKey(e.id),
           background: Container(color: AppColors.red),
-          onDismissed: (_) => _app.delete(e),
+          onDismissed: (_) {
+            _app.delete(e);
+            ScaffoldMessenger.of(context)
+              ..clearSnackBars()
+              ..showSnackBar(SnackBar(
+                content: Text('Deleted ${formatInr(e.amount)}'),
+                action: SnackBarAction(label: 'Undo', onPressed: () => unawaited(_app.restore(e))),
+              ));
+          },
           child: ListTile(
             leading: Icon(iconForCategoryKey(c.icon), color: colorFromHex(c.colorHex)),
             title: Text(e.description.isEmpty ? e.rawInput : e.description),
@@ -204,7 +243,7 @@ class _HomeScreenState extends State<HomeScreen> {
             trailing: Text(formatInr(e.amount)),
             onTap: () async {
               final picked = await _pickCategory();
-              if (picked != null && picked.id != c.id) _app.changeCategory(e, picked);
+              if (picked != null && picked.id != c.id) await _app.changeCategory(e, picked);
             },
           ),
         );

@@ -51,4 +51,15 @@ void main() {
     await db.addExample('tooth removal', cat['Health & Medical']!);
     expect((await db.examples())['tooth removal'], cat['Health & Medical']);
   });
+
+  test('day total counts only that calendar day', () async {
+    Future<void> add(double a, DateTime d) => db.insertExpense(Expense(
+        amount: a, categoryId: cat['Others']!, description: 'x', rawInput: 'x', date: d));
+    await add(100, DateTime(2033, 6, 10, 0, 0, 1));
+    await add(50, DateTime(2033, 6, 10, 23, 59));
+    await add(7, DateTime(2033, 6, 11)); // next day, same month
+    expect(await db.dayTotal(DateTime(2033, 6, 10)), 150);
+    expect(await db.dayTotal(DateTime(2033, 6, 11)), 7);
+    expect(await db.monthTotal(DateTime(2033, 6)), 157);
+  });
 }

@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show ChangeNotifier, debugPrint;
+import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../ai/classifier.dart';
@@ -11,7 +11,9 @@ import '../ai/model_store.dart';
 import '../ai/symspell.dart';
 import '../ai/text.dart';
 import '../data/app_database.dart';
+import '../log.dart';
 import '../models/models.dart';
+import '../widget_sync.dart';
 
 enum ModelStatus { downloading, loading, ready, failed }
 
@@ -41,7 +43,9 @@ class AppState extends ChangeNotifier {
   List<Category> categories = [];
   List<Expense> expenses = [];
   double monthTotal = 0;
+  double dayTotal = 0;
 
+  bool _starting = false;
   SymSpell? _spell;
   Classifier? _classifier;
   Map<String, String> _examples = {}; // built-in phrase -> category name
@@ -77,11 +81,19 @@ class AppState extends ChangeNotifier {
   Future<void> refresh() async {
     expenses = await db.expenses(limit: 200);
     monthTotal = await db.monthTotal(DateTime.now());
+    dayTotal = await db.dayTotal(DateTime.now());
     notifyListeners();
+    try {
+      await WidgetSync.update(dayTotal, monthTotal);
+    } catch (e) {
+      log('widget update failed: $e'); // the widget must never break the app
+    }
   }
 
   /// Downloads (once) and loads the model, then embeds the example phrases.
   Future<void> startModel() async {
+    if (_starting) return; // e.g. Retry tapped twice
+    _starting = true;
     try {
       final total = Stopwatch()..start();
       error = null;
@@ -93,7 +105,7 @@ class AppState extends ChangeNotifier {
         notifyListeners();
       });
 
-      debugPrint('[SpendSense] model files ready after ${total.elapsedMilliseconds}ms');
+      log('model files ready after ${total.elapsedMilliseconds}ms');
       status = ModelStatus.loading;
       progress = 0;
       notifyListeners();
@@ -126,11 +138,13 @@ class AppState extends ChangeNotifier {
       }));
       _classifier = c;
       status = ModelStatus.ready;
-      debugPrint('[SpendSense] ready: ${c.size} examples, total ${total.elapsedMilliseconds}ms');
+      log('ready: ${c.size} examples, total ${total.elapsedMilliseconds}ms');
     } catch (e) {
       error = '$e';
       status = ModelStatus.failed;
-      debugPrint('[SpendSense] model setup failed: $e');
+      log('model setup failed: $e');
+    } finally {
+      _starting = false;
     }
     notifyListeners();
   }
@@ -147,16 +161,20 @@ class AppState extends ChangeNotifier {
     var reason = 'The model is still getting ready, so Others for now.';
     final c = _classifier;
     if (c != null) {
-      final r = await c.classify(phrase);
-      category = r.category;
-      reason = r.matched == null
-          ? 'Nothing to compare with, so Others.'
-          : r.similarity >= c.threshold
-              ? 'Similar to "${r.matched}" (${(r.similarity * 100).round()}%).'
-              : 'Not close to anything I know, so Others.';
+      try {
+        final r = await c.classify(phrase);
+        category = r.category;
+        reason = r.matched == null
+            ? 'Nothing to compare with, so Others.'
+            : r.similarity >= c.threshold
+                ? 'Similar to "${r.matched}" (${(r.similarity * 100).round()}%).'
+                : 'Not close to anything I know, so Others.';
+      } catch (e) {
+        reason = 'Could not run the model, so Others.';
+        log('classify failed: $e');
+      }
     }
-    debugPrint('[SpendSense] "$text" -> read="$corrected" phrase="$phrase" '
-        '=> $category | $reason | ${sw.elapsedMilliseconds}ms');
+    log('"$text" => $category | $reason | ${sw.elapsedMilliseconds}ms');
     return Draft(p.amount, category, _cap(phrase), corrected, p.date, reason);
   }
 
@@ -186,6 +204,12 @@ class AppState extends ChangeNotifier {
 
   Future<void> delete(Expense e) async {
     await db.deleteExpense(e.id!);
+    await refresh();
+  }
+
+  /// Puts a deleted expense back (the Undo on the delete snackbar).
+  Future<void> restore(Expense e) async {
+    await db.insertExpense(e);
     await refresh();
   }
 

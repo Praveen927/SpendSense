@@ -1,7 +1,7 @@
 name: spendsense
 description: "SpendSense - tiny offline expense tracker that sorts your text into categories."
 publish_to: 'none'
-version: 0.2.0+1
+version: 0.3.0+2
 
 environment:
   sdk: '>=3.5.0 <4.0.0'
@@ -14,6 +14,10 @@ dependencies:
   path: ^1.9.0
   path_provider: ^2.1.4
   intl: ^0.20.2
+  flutter_local_notifications: ^23.2.0
+  home_widget: ^0.11.0
+  timezone: ^0.11.2
+  flutter_timezone: ^5.1.1
 
 dev_dependencies:
   flutter_test:

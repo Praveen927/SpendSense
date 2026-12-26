@@ -1,6 +1,6 @@
 # SpendSense — Product Specification (current state)
 
-Last updated: 2026-12-26. This describes what the app does today. Earlier versions of this document described a larger plan (local LLM, budgets, analytics, Q&A); that code was removed in the 0.2.0 rewrite. See "Not built" for what was dropped.
+Last updated: 2026-12-27. This describes what the app does today. Earlier versions of this document described a larger plan (local LLM, budgets, analytics, Q&A); that code was removed in the 0.2.0 rewrite. See "Not built" for what was dropped.
 
 ## 1. What it is
 
@@ -19,6 +19,14 @@ A tiny, offline expense tracker for Android. You type a normal phrase such as `d
 5. **Fix later.** Tap an entry to change its category. Swipe it to delete it.
 
 The home screen shows the month total, the input and preview, and the list of the latest 200 expenses.
+
+### 2.1 Daily reminder
+
+Once a day at 8:00 PM (the phone's time zone) a notification says: "How did today go? Check your dashboard and add your new expenses." It is a local notification set up by the app itself, with no server, so it works offline. It keeps firing after a reboot. The time is fixed in code (`Reminders.hour`); there is no settings screen. If notifications are denied at the Android prompt (Android 13+), no reminder is set. The delivery is inexact and can arrive a few minutes late.
+
+### 2.2 Home-screen widget
+
+An Android widget (about 3x2 cells) shows **Today** and **This month** spending. Tapping it opens the app with the text box focused for a new entry. The app refreshes the widget whenever it adds, changes or deletes an entry; Android also refreshes it about every 30 minutes. After midnight (or a new month) the widget shows ₹0 for the expired period until the app next runs, since the totals are only known to the app.
 
 ## 3. Categories
 
@@ -69,16 +77,19 @@ Measured on one Android phone (arm64) in a debug build:
 
 ## 8. Known limitations
 
+- **Reminder and widget are untested on a device so far** (as of this edit). The widget cannot be checked by `flutter test`.
 - **Android arm64 only.** The model file is the arm64 build; an x86 emulator will not run it. Web and iOS are not set up.
 - **One expense per entry**, and the first number in the text is taken as the amount.
 - **Rupees only.** There is no currency detection.
 - **Weak spots of nearest-example matching.** It cannot reason about everyday items that no example resembles. A toothbrush went to Health & Medical because the closest phrase was "dentist". Fix by teaching it once or adding example phrases.
-- **No undo for delete**, no editing of an entry's amount or text, and no pagination beyond the latest 200 entries.
-- **Depends on Hugging Face** being reachable on first launch.
+- **Delete has a short Undo**, but there is no editing of an entry's amount or text, and no pagination beyond the latest 200 entries.
+- **Depends on Hugging Face** being reachable on first launch. The files are pinned to a fixed commit, so they cannot change underneath the app.
+- **Not backed up.** Android auto-backup is off so that money data never leaves the phone; a new phone starts empty.
+- **Release signing** needs your own keystore (`android/key.properties`); until then release builds are signed with the debug key.
 
 ## 9. Not built (removed in the 0.2.0 rewrite)
 
-Budgets and alerts, charts and analytics, the Ask-SpendSense Q&A, recurring expenses, local reminders, JSON backup, and the on-device Qwen LLM. Earlier versions of this document specified them; the code is still in git at commit `2ce2dc1`, the last commit before the rewrite.
+Budgets and budget alerts, charts and analytics, the Ask-SpendSense Q&A, recurring expenses, JSON backup, and the on-device Qwen LLM. Earlier versions of this document specified them; the code is still in git at commit `2ce2dc1`, the last commit before the rewrite.
 
 ## 10. Possible next steps
 
@@ -89,10 +100,12 @@ Budgets and alerts, charts and analytics, the Ask-SpendSense Q&A, recurring expe
 
 ## 11. Project layout and tests
 
+- `lib/reminders.dart`, `lib/widget_sync.dart`, `android/app/src/main/kotlin/.../SpendWidgetProvider.kt` and its layout in `res/`: reminder and widget
+
 - `lib/ai/`: `text.dart`, `symspell.dart`, `wordpiece.dart`, `embedder.dart`, `classifier.dart`, `model_store.dart`
 - `lib/state/app_state.dart`: the single `ChangeNotifier` that ties it together
 - `lib/data/app_database.dart`, `lib/models/models.dart`
 - `lib/screens/home_screen.dart`: the only screen
 - `assets/examples.json`, `assets/dictionary.json`
-- Tests (`flutter test`, 13 passing): `text_test.dart` (payment-token stripping, amounts, dates, spelling), `classifier_test.dart` (nearest-example logic with a fake embedder, WordPiece), `database_test.dart` (categories, SQL month total, category change, taught phrases). The real ONNX model is not covered by tests; it only runs on a device.
-- Debug logging: each preview prints `[SpendSense] "<text>" -> read=… => <category> | <reason> | <ms>`. These lines print in release builds too and should be gated before release.
+- Tests (`flutter test`, 14 passing): `text_test.dart` (payment-token stripping, amounts, dates, spelling), `classifier_test.dart` (nearest-example logic with a fake embedder, WordPiece), `database_test.dart` (categories, SQL month total, category change, taught phrases). The real ONNX model is not covered by tests; it only runs on a device.
+- Debug logging goes through `lib/log.dart` and prints only in debug builds, so nothing the user types reaches the device log in release.
