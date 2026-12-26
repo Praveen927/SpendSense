@@ -290,11 +290,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 centerSpaceRadius: 56,
                 pieTouchData: PieTouchData(touchCallback: (event, response) {
                   final i = response?.touchedSection?.touchedSectionIndex;
-                  if (event.isInterestedForInteractions &&
+                  if (event is FlTapUpEvent &&
                       i != null &&
                       i >= 0 &&
                       i < slices.length) {
-                    setState(() => _touchedSlice = i);
+                    setState(
+                        () => _touchedSlice = _touchedSlice == i ? null : i);
                   }
                 }),
                 sections: [

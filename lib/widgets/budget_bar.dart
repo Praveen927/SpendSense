@@ -28,6 +28,8 @@ class BudgetBar extends StatelessWidget {
           alignment: Alignment.centerLeft,
           child: FractionallySizedBox(
             widthFactor: f.clamp(0.02, 1.0),
+            heightFactor:
+                1, // loose constraints from the aligned Container would give the fill zero height
             child: DecoratedBox(
               decoration: BoxDecoration(
                   gradient: over
