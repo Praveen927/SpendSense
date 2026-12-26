@@ -122,5 +122,13 @@ Budgets (overall and per category, progress bar on Home), Recurring (monthly rul
 - `lib/data/app_database.dart`, `lib/models/models.dart`
 - `lib/screens/home_screen.dart`, `lib/screens/dashboard_screen.dart`, `lib/dashboard/period.dart`: the two screens and the filter periods
 - `assets/examples.json`, `assets/dictionary.json`
-- Tests (`flutter test`, 32 passing; also `dashboard_test.dart`, `formatters_test.dart`): `text_test.dart` (payment-token stripping, amounts, dates, spelling), `classifier_test.dart` (nearest-example logic with a fake embedder, WordPiece), `database_test.dart` (categories, SQL month total, category change, taught phrases). The real ONNX model is not covered by tests; it only runs on a device.
+- Tests (`flutter test`, 38 passing; also `dashboard_test.dart`, `formatters_test.dart`): `text_test.dart` (payment-token stripping, amounts, dates, spelling), `classifier_test.dart` (nearest-example logic with a fake embedder, WordPiece), `database_test.dart` (categories, SQL month total, category change, taught phrases). The real ONNX model is not covered by tests; it only runs on a device.
 - Debug logging goes through `lib/log.dart` and prints only in debug builds, so nothing the user types reaches the device log in release.
+
+## 11. Look and feel (redesign)
+
+Dark frosted-glass design based on a light reference proposed by friends: soft navy-to-plum background with faint colour glows, large translucent cards, light-weight amounts with muted decimals, two-tone headings, white selected pills, round glass buttons, floating round nav buttons. Screens: Home, Transactions, Analytics (donut + area line), More.
+
+## 12. First run
+
+Splash (animated mark, at least 1.4 s) -> onboarding: "What should we call you?" (skippable; used only for the Home greeting) and consent to the one-time 23 MB model download ("Download now" / "Not now"). Nothing is downloaded before consent. Declining keeps the app usable with every entry filed under Others, and Home offers the download later.

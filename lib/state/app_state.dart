@@ -20,7 +20,8 @@ import '../log.dart';
 import '../models/models.dart';
 import '../widget_sync.dart';
 
-enum ModelStatus { downloading, loading, ready, failed }
+/// notStarted: the user has not agreed to the one-time download yet.
+enum ModelStatus { notStarted, downloading, loading, ready, failed }
 
 /// What the app understood from the typed text.
 class Draft {
@@ -40,15 +41,22 @@ class AppState extends ChangeNotifier {
   final db = AppDatabase.instance;
   final _store = ModelStore();
 
-  ModelStatus status = ModelStatus.downloading;
+  ModelStatus status = ModelStatus.notStarted;
+  String userName = '';
+  bool onboarded = false;
+  bool modelOnDevice = false; // already downloaded (e.g. before onboarding existed)
   double progress = 0; // download, then example embedding
   String? error;
 
   List<Category> categories = [];
-  List<Expense> expenses = []; // Transactions tab: honours the search and category filter
+  List<Expense> expenses =
+      []; // Transactions tab: honours the search and category filter
   List<Expense> recent = []; // Home: the latest few, unfiltered
   double monthTotal = 0;
   double dayTotal = 0;
+  double yesterdayTotal = 0;
+  double lastMonthTotal = 0;
+  int monthCount = 0; // entries this month
   String search = ''; // Home list filters
   int? filterCategory;
   Map<int, double> budgets = {}; // category id (0 = overall) -> monthly limit
@@ -89,6 +97,28 @@ class AppState extends ChangeNotifier {
     }
     _spell = SymSpell(dict, protectedWords: SymSpell.defaultProtected);
     await refresh();
+    userName = await db.setting('name') ?? '';
+    onboarded = await db.setting('onboarded') == '1';
+    modelOnDevice = await _store.existing() != null;
+    // Never download without a yes; a model that is already on the phone just loads.
+    if (modelOnDevice || await db.setting('model_consent') == 'yes') {
+      unawaited(startModel());
+    }
+  }
+
+  /// Ends onboarding: saves the name and, if the user agreed, starts the download.
+  Future<void> completeOnboarding(String name, {required bool download}) async {
+    userName = name.trim();
+    onboarded = true;
+    await db.setSetting('name', userName);
+    await db.setSetting('onboarded', '1');
+    notifyListeners();
+    if (download) await allowModel();
+  }
+
+  /// The user agreed to the one-time model download (onboarding or the Home banner).
+  Future<void> allowModel() async {
+    await db.setSetting('model_consent', 'yes');
     unawaited(startModel());
   }
 
@@ -103,13 +133,15 @@ class AppState extends ChangeNotifier {
     recent = await db.expenses(limit: 5);
     monthTotal = await db.monthTotal(now);
     dayTotal = await db.dayTotal(now);
+    yesterdayTotal =
+        await db.dayTotal(DateTime(now.year, now.month, now.day - 1));
+    lastMonthTotal = await db.monthTotal(DateTime(now.year, now.month - 1));
     budgets = await db.budgets();
     recurring = await db.recurring();
-    monthByCategory = {
-      for (final r in await db.spendByCategory(
-          DateTime(now.year, now.month), DateTime(now.year, now.month + 1)))
-        r.categoryId: r.total
-    };
+    final byCat = await db.spendByCategory(
+        DateTime(now.year, now.month), DateTime(now.year, now.month + 1));
+    monthByCategory = {for (final r in byCat) r.categoryId: r.total};
+    monthCount = byCat.fold(0, (a, r) => a + r.count);
     dataVersion++;
     notifyListeners();
     try {
@@ -151,7 +183,8 @@ class AppState extends ChangeNotifier {
   }
 
   /// Adds a custom category. Its name is taught as its first example phrase.
-  Future<String?> addCategory(String name, String icon, {List<String> phrases = const []}) async {
+  Future<String?> addCategory(String name, String icon,
+      {List<String> phrases = const []}) async {
     final n = name.trim();
     if (n.isEmpty) return 'Enter a name';
     if (categories.any((c) => c.name.toLowerCase() == n.toLowerCase())) {
@@ -169,7 +202,8 @@ class AppState extends ChangeNotifier {
   }
 
   /// Example phrases of [c]: the built-in ones and the ones the user taught.
-  Future<({List<String> builtIn, List<String> taught})> phrasesOf(Category c) async {
+  Future<({List<String> builtIn, List<String> taught})> phrasesOf(
+      Category c) async {
     final taught = [
       for (final e in (await db.examples()).entries)
         if (e.value == c.id) e.key

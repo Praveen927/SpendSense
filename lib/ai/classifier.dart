@@ -51,7 +51,8 @@ class Classifier {
     return useCorrected ? b : a;
   }
 
-  void remove(String phrase) => _bank.removeWhere((e) => e.$1 == phrase.trim().toLowerCase());
+  void remove(String phrase) =>
+      _bank.removeWhere((e) => e.$1 == phrase.trim().toLowerCase());
 
   /// Forgets every example of a deleted category.
   void removeCategory(String category) =>

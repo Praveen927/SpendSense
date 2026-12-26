@@ -1,29 +1,30 @@
 import '../models/models.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:solar_icons/solar_icons.dart';
 
 /// Category.icon is a key into this map (see AppDatabase seed data).
 const Map<String, IconData> categoryIcons = {
-  'food': Icons.restaurant,
-  'travel': Icons.local_gas_station_outlined,
-  'shopping': Icons.shopping_bag_outlined,
-  'bills': Icons.receipt_long_outlined,
-  'entertainment': Icons.movie_outlined,
-  'health': Icons.medical_services_outlined,
-  'other': Icons.more_horiz,
+  'food': SolarIconsBold.chefHat,
+  'travel': SolarIconsBold.gasStation,
+  'shopping': SolarIconsBold.bagSmile,
+  'bills': SolarIconsBold.billList,
+  'entertainment': SolarIconsBold.clapperboardPlay,
+  'health': SolarIconsBold.medicalKit,
+  'other': SolarIconsBold.menuDotsCircle,
   // extra choices for custom categories
-  'home': Icons.home_outlined,
-  'gift': Icons.card_giftcard,
-  'school': Icons.school_outlined,
-  'pets': Icons.pets,
-  'fitness': Icons.fitness_center,
-  'work': Icons.work_outline,
-  'travel2': Icons.flight_outlined,
-  'savings': Icons.savings_outlined,
+  'home': SolarIconsBold.home2,
+  'gift': SolarIconsBold.gift,
+  'school': SolarIconsBold.diploma,
+  'pets': SolarIconsBold.paw,
+  'fitness': SolarIconsBold.dumbbell,
+  'work': SolarIconsBold.suitcase,
+  'travel2': SolarIconsBold.globus,
+  'savings': SolarIconsBold.moneyBag,
 };
 
 IconData iconForCategoryKey(String key) =>
-    categoryIcons[key] ?? Icons.more_horiz;
+    categoryIcons[key] ?? SolarIconsBold.menuDotsCircle;
 
 Color colorFromHex(String hex) {
   final h = hex.replaceAll('#', '');

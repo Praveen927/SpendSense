@@ -8,6 +8,7 @@ import 'dashboard_screen.dart';
 import 'home_screen.dart';
 import 'more_screen.dart';
 import 'transactions_screen.dart';
+import 'package:solar_icons/solar_icons.dart';
 
 /// Home, Transactions, Dashboard and More tabs with a floating glass bar.
 class RootShell extends StatefulWidget {
@@ -82,10 +83,18 @@ class _RootShellState extends State<RootShell> {
                 index: _tab,
                 onChanged: _go,
                 items: const [
-                  (Icons.home_rounded, 'Home'),
-                  (Icons.receipt_long_rounded, 'Transactions'),
-                  (Icons.pie_chart_rounded, 'Dashboard'),
-                  (Icons.tune_rounded, 'More'),
+                  (SolarIconsBold.home2, SolarIconsOutline.home2, 'Home'),
+                  (
+                    SolarIconsBold.billList,
+                    SolarIconsOutline.billList,
+                    'Transactions'
+                  ),
+                  (
+                    SolarIconsBold.pieChart2,
+                    SolarIconsOutline.pieChart2,
+                    'Dashboard'
+                  ),
+                  (SolarIconsBold.tuning, SolarIconsOutline.tuning, 'More'),
                 ],
               ),
             ),

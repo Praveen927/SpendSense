@@ -13,10 +13,11 @@ class AppDatabase {
 
   Future<Database> _open() async => openDatabase(
         p.join(await getDatabasesPath(), 'spendsense3.db'),
-        version: 2,
+        version: 3,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onUpgrade: (db, from, _) async {
           if (from < 2) await _createV2(db);
+          if (from < 3) await _createV3(db);
         },
         onCreate: (db, _) async {
           await db.execute('''CREATE TABLE categories (
@@ -30,6 +31,7 @@ class AppDatabase {
           await db.execute(
               'CREATE INDEX idx_tx_date ON transactions (transaction_date)');
           await _createV2(db);
+          await _createV3(db);
           // Phrases the user taught us with a one-tap category fix.
           await db.execute('''CREATE TABLE examples (
             phrase TEXT PRIMARY KEY, category_id INTEGER NOT NULL,
@@ -51,6 +53,11 @@ class AppDatabase {
       );
 
   // Budgets (category_id 0 = the overall monthly limit) and monthly recurring rules.
+  // Small key/value store: user name, onboarding done, model download consent.
+  static Future<void> _createV3(Database db) async {
+    await db.execute('CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+  }
+
   static Future<void> _createV2(Database db) async {
     await db.execute(
         'CREATE TABLE budgets (category_id INTEGER PRIMARY KEY, amount REAL NOT NULL)');
@@ -204,7 +211,8 @@ class AppDatabase {
           conflictAlgorithm: ConflictAlgorithm.replace);
 
   Future<void> deleteExample(String phrase) async =>
-      (await db).delete('examples', where: 'phrase = ?', whereArgs: [phrase.trim().toLowerCase()]);
+      (await db).delete('examples',
+          where: 'phrase = ?', whereArgs: [phrase.trim().toLowerCase()]);
 
   Future<Map<String, int>> examples() async => {
         for (final r in await (await db).query('examples'))
@@ -277,4 +285,15 @@ class AppDatabase {
     });
     return added;
   }
+
+  // ---- settings -----------------------------------------------------------
+
+  Future<String?> setting(String key) async {
+    final r = await (await db).query('settings', where: 'key = ?', whereArgs: [key]);
+    return r.isEmpty ? null : r.first['value'] as String;
+  }
+
+  Future<void> setSetting(String key, String value) async => (await db).insert(
+      'settings', {'key': key, 'value': value},
+      conflictAlgorithm: ConflictAlgorithm.replace);
 }

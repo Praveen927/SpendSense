@@ -9,35 +9,40 @@ import '../theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/budget_bar.dart';
 import '../widgets/glass.dart';
+import 'package:solar_icons/solar_icons.dart';
 
-/// Third tab: budgets, recurring expenses, categories and CSV export.
+/// Fourth tab: a friendly list of what you can do (budgets, recurring, categories, export).
 class MoreScreen extends StatelessWidget {
   const MoreScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    Widget tile(IconData icon, String title, String sub, VoidCallback onTap) =>
+    Widget tile(IconData icon, Color color, String title, String sub,
+            VoidCallback onTap) =>
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: GlassCard(
             onTap: onTap,
-            padding: const EdgeInsets.all(14),
+            radius: 26,
+            padding: const EdgeInsets.all(16),
             child: Row(children: [
-              IconTile(icon: icon, color: AppColors.blue),
-              const SizedBox(width: 14),
+              IconTile(icon: icon, color: color, size: 50, round: false),
+              const SizedBox(width: 16),
               Expanded(
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(title,
                           style: const TextStyle(
-                              fontWeight: FontWeight.w600, fontSize: 16)),
+                              fontWeight: FontWeight.w500, fontSize: 17)),
+                      const SizedBox(height: 2),
                       Text(sub,
                           style: const TextStyle(
-                              color: AppColors.muted, fontSize: 12)),
+                              color: AppColors.muted, fontSize: 13)),
                     ]),
               ),
-              const Icon(Icons.chevron_right, color: AppColors.muted),
+              const Icon(SolarIconsOutline.altArrowRight,
+                  color: AppColors.faint),
             ]),
           ),
         );
@@ -47,26 +52,41 @@ class MoreScreen extends StatelessWidget {
     return SafeArea(
       bottom: false,
       child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 120),
           children: [
-            Text('More', style: Theme.of(context).textTheme.headlineMedium),
-            const SizedBox(height: 16),
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: IconTile(
+                  icon: SolarIconsBold.magicStick,
+                  color: AppColors.accent,
+                  size: 56,
+                  round: false),
+            ),
+            const SizedBox(height: 24),
+            const TwoToneTitle("Let's manage", 'money smarter.'),
+            const SizedBox(height: 36),
+            const Text('Things you can do',
+                style: TextStyle(color: AppColors.muted)),
+            const SizedBox(height: 12),
             tile(
-                Icons.speed_rounded,
+                SolarIconsBold.walletMoney,
+                const Color(0xFF5CC9FB),
                 'Budgets',
-                'Monthly limits, overall and per category',
+                'Set monthly limits and watch them',
                 () => open(const BudgetsScreen())),
             tile(
-                Icons.event_repeat_rounded,
+                SolarIconsBold.restart,
+                const Color(0xFFF7CC64),
                 'Recurring',
-                'Rent, EMI, subscriptions: added every month',
+                'Rent, EMI, subscriptions: logged every month',
                 () => open(const RecurringScreen())),
             tile(
-                Icons.category_outlined,
+                SolarIconsBold.widget,
+                const Color(0xFFF473B7),
                 'Categories',
-                'Add your own, delete custom ones',
+                'See what each one covers, add your own words',
                 () => open(const CategoriesScreen())),
-            tile(Icons.ios_share_rounded, 'Export CSV',
+            tile(SolarIconsBold.share, const Color(0xFF32D6B9), 'Export CSV',
                 'Share all expenses as a spreadsheet file', () async {
               try {
                 await AppState.instance.exportCsv();
@@ -121,64 +141,67 @@ class BudgetsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = AppState.instance;
     return Scaffold(
-      appBar: AppBar(title: const Text('Budgets')),
-      body: ListenableBuilder(
-        listenable: app,
-        builder: (_, __) {
-          Widget row(int id, String name, Widget icon, double spent) {
-            final limit = app.budgets[id];
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: GlassCard(
-                radius: 20,
-                padding: const EdgeInsets.all(14),
-                onTap: () => _edit(context, id, name, limit),
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(children: [
-                        icon,
-                        const SizedBox(width: 12),
-                        Expanded(
-                            child: Text(name,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w600))),
-                        Text(limit == null ? 'Set limit' : 'Edit',
-                            style: const TextStyle(
-                                color: AppColors.muted, fontSize: 12)),
+      body: Column(children: [
+        const GlassTopBar(title: 'Budgets'),
+        Expanded(
+            child: ListenableBuilder(
+          listenable: app,
+          builder: (_, __) {
+            Widget row(int id, String name, Widget icon, double spent) {
+              final limit = app.budgets[id];
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: GlassCard(
+                  radius: 20,
+                  padding: const EdgeInsets.all(14),
+                  onTap: () => _edit(context, id, name, limit),
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(children: [
+                          icon,
+                          const SizedBox(width: 12),
+                          Expanded(
+                              child: Text(name,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w600))),
+                          Text(limit == null ? 'Set limit' : 'Edit',
+                              style: const TextStyle(
+                                  color: AppColors.muted, fontSize: 12)),
+                        ]),
+                        if (limit != null) ...[
+                          const SizedBox(height: 10),
+                          BudgetBar(spent: spent, limit: limit)
+                        ],
                       ]),
-                      if (limit != null) ...[
-                        const SizedBox(height: 10),
-                        BudgetBar(spent: spent, limit: limit)
-                      ],
-                    ]),
-              ),
-            );
-          }
+                ),
+              );
+            }
 
-          return ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-              children: [
-                row(
-                    0,
-                    'Overall',
-                    const IconTile(
-                        icon: Icons.account_balance_wallet_outlined,
-                        color: AppColors.blue,
-                        size: 40),
-                    app.monthTotal),
-                for (final c in app.categories)
+            return ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                children: [
                   row(
-                      c.id,
-                      c.name,
-                      IconTile(
-                          icon: iconForCategoryKey(c.icon),
-                          color: categoryColor(c),
+                      0,
+                      'Overall',
+                      const IconTile(
+                          icon: SolarIconsBold.wallet2,
+                          color: AppColors.accent,
                           size: 40),
-                      app.monthByCategory[c.id] ?? 0),
-              ]);
-        },
-      ),
+                      app.monthTotal),
+                  for (final c in app.categories)
+                    row(
+                        c.id,
+                        c.name,
+                        IconTile(
+                            icon: iconForCategoryKey(c.icon),
+                            color: categoryColor(c),
+                            size: 40),
+                        app.monthByCategory[c.id] ?? 0),
+                ]);
+          },
+        )),
+      ]),
     );
   }
 }
@@ -192,69 +215,73 @@ class RecurringScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = AppState.instance;
     return Scaffold(
-      appBar: AppBar(title: const Text('Recurring')),
-      body: ListenableBuilder(
-        listenable: app,
-        builder: (_, __) => ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-            children: [
-              Center(
-                child: GradientButton(
-                  label: 'Add recurring',
-                  icon: Icons.add,
-                  onPressed: () => showModalBottomSheet<void>(
-                      context: context,
-                      isScrollControlled: true,
-                      builder: (_) => const _RecurringSheet()),
-                ),
-              ),
-              const SizedBox(height: 16),
-              if (app.recurring.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(32),
-                  child: Center(
-                    child: Text(
-                        'Nothing yet. Add rent, EMI or a subscription and it is logged every month.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: AppColors.muted)),
+      body: Column(children: [
+        const GlassTopBar(title: 'Recurring'),
+        Expanded(
+            child: ListenableBuilder(
+          listenable: app,
+          builder: (_, __) => ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+              children: [
+                Center(
+                  child: PillButton(
+                    label: 'Add recurring',
+                    icon: SolarIconsBold.plus,
+                    onPressed: () => showModalBottomSheet<void>(
+                        context: context,
+                        isScrollControlled: true,
+                        builder: (_) => const _RecurringSheet()),
                   ),
                 ),
-              for (final r in app.recurring)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: GlassCard(
-                    radius: 20,
-                    padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
-                    child: Row(children: [
-                      IconTile(
-                          icon: iconForCategoryKey(
-                              app.categoryById(r.categoryId).icon),
-                          color: categoryColor(app.categoryById(r.categoryId))),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(r.description,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w600)),
-                              Text(
-                                  '${formatInr(r.amount)} • day ${r.day} of every month',
-                                  style: const TextStyle(
-                                      color: AppColors.muted, fontSize: 12)),
-                            ]),
-                      ),
-                      IconButton(
-                        tooltip: 'Delete',
-                        icon: const Icon(Icons.delete_outline,
-                            color: AppColors.muted),
-                        onPressed: () => unawaited(app.deleteRecurring(r)),
-                      ),
-                    ]),
+                const SizedBox(height: 16),
+                if (app.recurring.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(32),
+                    child: Center(
+                      child: Text(
+                          'Nothing yet. Add rent, EMI or a subscription and it is logged every month.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: AppColors.muted)),
+                    ),
                   ),
-                ),
-            ]),
-      ),
+                for (final r in app.recurring)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: GlassCard(
+                      radius: 20,
+                      padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+                      child: Row(children: [
+                        IconTile(
+                            icon: iconForCategoryKey(
+                                app.categoryById(r.categoryId).icon),
+                            color:
+                                categoryColor(app.categoryById(r.categoryId))),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(r.description,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w600)),
+                                Text(
+                                    '${formatInr(r.amount)} • day ${r.day} of every month',
+                                    style: const TextStyle(
+                                        color: AppColors.muted, fontSize: 12)),
+                              ]),
+                        ),
+                        IconButton(
+                          tooltip: 'Delete',
+                          icon: const Icon(SolarIconsOutline.trashBin2,
+                              color: AppColors.muted),
+                          onPressed: () => unawaited(app.deleteRecurring(r)),
+                        ),
+                      ]),
+                    ),
+                  ),
+              ]),
+        )),
+      ]),
     );
   }
 }
@@ -349,7 +376,7 @@ class _RecurringSheetState extends State<_RecurringSheet> {
                 ]),
                 const SizedBox(height: 20),
                 Center(
-                    child: GradientButton(
+                    child: PillButton(
                         label: 'Save', onPressed: _valid ? _save : null)),
               ]),
         ),
@@ -385,30 +412,33 @@ class CategoriesScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = AppState.instance;
     return Scaffold(
-      appBar: AppBar(title: const Text('Categories')),
-      body: ListenableBuilder(
-        listenable: app,
-        builder: (_, __) => ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-            children: [
-              Center(
-                child: GradientButton(
-                  label: 'Add category',
-                  icon: Icons.add,
-                  onPressed: () => showModalBottomSheet<void>(
-                      context: context,
-                      isScrollControlled: true,
-                      builder: (_) => const _CategorySheet()),
+      body: Column(children: [
+        const GlassTopBar(title: 'Categories'),
+        Expanded(
+            child: ListenableBuilder(
+          listenable: app,
+          builder: (_, __) => ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+              children: [
+                Center(
+                  child: PillButton(
+                    label: 'Add category',
+                    icon: SolarIconsBold.plus,
+                    onPressed: () => showModalBottomSheet<void>(
+                        context: context,
+                        isScrollControlled: true,
+                        builder: (_) => const _CategorySheet()),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              for (final c in app.categories)
-                _CategoryTile(
-                    key: ValueKey(c.id),
-                    category: c,
-                    onDelete: () => _confirmDelete(context, c)),
-            ]),
-      ),
+                const SizedBox(height: 16),
+                for (final c in app.categories)
+                  _CategoryTile(
+                      key: ValueKey(c.id),
+                      category: c,
+                      onDelete: () => _confirmDelete(context, c)),
+              ]),
+        )),
+      ]),
     );
   }
 }
@@ -476,11 +506,14 @@ class _CategoryTileState extends State<_CategoryTile> {
               if (_c.isCustom)
                 IconButton(
                   tooltip: 'Delete',
-                  icon:
-                      const Icon(Icons.delete_outline, color: AppColors.muted),
+                  icon: const Icon(SolarIconsOutline.trashBin2,
+                      color: AppColors.muted),
                   onPressed: widget.onDelete,
                 ),
-              Icon(_open ? Icons.expand_less : Icons.expand_more,
+              Icon(
+                  _open
+                      ? SolarIconsOutline.altArrowUp
+                      : SolarIconsOutline.altArrowDown,
                   color: AppColors.muted),
               const SizedBox(width: 8),
             ]),
@@ -525,7 +558,7 @@ class _CategoryTileState extends State<_CategoryTile> {
                         'Add words, comma separated (e.g. zerodha, groww)',
                     suffixIcon: IconButton(
                         tooltip: 'Add',
-                        icon: const Icon(Icons.add_circle_outline),
+                        icon: const Icon(SolarIconsOutline.addCircle),
                         onPressed: _addPhrases),
                   ),
                 ),
@@ -622,19 +655,19 @@ class _CategorySheetState extends State<_CategorySheet> {
                             borderRadius: BorderRadius.circular(16),
                             border: Border.all(
                                 color: k == _icon
-                                    ? AppColors.blue
+                                    ? AppColors.accent
                                     : Colors.transparent,
                                 width: 2)),
                         child: IconTile(
                             icon: iconForCategoryKey(k),
-                            color: AppColors.blue,
+                            color: AppColors.accent,
                             size: 42),
                       ),
                     ),
                 ]),
                 const SizedBox(height: 20),
                 Center(
-                    child: GradientButton(
+                    child: PillButton(
                         label: 'Add',
                         onPressed: _name.text.trim().isEmpty ? null : _save)),
               ]),

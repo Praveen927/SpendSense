@@ -7,6 +7,7 @@ import 'package:spendsense/dashboard/period.dart';
 import 'package:spendsense/data/app_database.dart';
 import 'package:spendsense/models/models.dart';
 import 'package:spendsense/screens/dashboard_screen.dart';
+import 'package:spendsense/widgets/glass.dart';
 import 'package:spendsense/state/app_state.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -125,18 +126,18 @@ void main() {
         AppState.instance.categories = cats;
       });
 
-      await tester.binding.setSurfaceSize(const Size(420, 1600));
+      await tester.binding.setSurfaceSize(const Size(360, 1600));
       await tester.pumpWidget(const MaterialApp(home: Scaffold(body: DashboardScreen())));
       await settle(tester, find.byType(PieChart));
 
       expect(find.byType(PieChart), findsOneWidget);
-      expect(find.byType(BarChart), findsOneWidget);
-      expect(find.text('₹600'), findsWidgets); // total
+      expect(find.byType(LineChart), findsOneWidget);
+      expect(find.textContaining('₹600', findRichText: true), findsWidgets); // total
 
       // Picking one category narrows the total.
-      await tester.tap(find.widgetWithText(FilterChip, AppState.instance.categories[0].name));
-      await settle(tester, find.text('₹100'));
-      expect(find.text('₹100'), findsWidgets);
+      await tester.tap(find.widgetWithText(PillChip, AppState.instance.categories[0].name));
+      await settle(tester, find.textContaining('₹100', findRichText: true));
+      expect(find.textContaining('₹100', findRichText: true), findsWidgets);
 
       // A period with no data shows the empty state instead of charts.
       await tester.tap(find.text('Last month'));

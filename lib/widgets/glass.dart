@@ -1,21 +1,24 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../theme.dart';
+import 'package:solar_icons/solar_icons.dart';
 
-/// Gradient backdrop with soft colour blobs; sits behind every screen.
+/// Navy-to-plum backdrop with a few soft colour glows; sits behind every screen.
 class AppBackground extends StatelessWidget {
   const AppBackground({super.key, required this.child});
   final Widget child;
 
-  static Widget _blob(Color c, double size) => Container(
+  static Widget _glow(Color c, double size, double alpha) => Container(
         width: size,
         height: size,
         decoration: BoxDecoration(
             shape: BoxShape.circle,
             gradient: RadialGradient(
-                colors: [c.withValues(alpha: 0.22), c.withValues(alpha: 0)])),
+                colors: [c.withValues(alpha: alpha), c.withValues(alpha: 0)])),
       );
 
   @override
@@ -24,23 +27,37 @@ class AppBackground extends StatelessWidget {
             gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [AppColors.bgTop, AppColors.bgBottom])),
+                colors: [
+              AppColors.bgTop,
+              AppColors.bgMid,
+              AppColors.bgBottom
+            ])),
         child: Stack(children: [
-          Positioned(top: -120, right: -100, child: _blob(AppColors.blue, 380)),
-          Positioned(bottom: 40, left: -140, child: _blob(AppColors.cyan, 360)),
+          Positioned(
+              top: -140,
+              left: -120,
+              child: _glow(const Color(0xFF2F5FA8), 420, 0.14)),
+          Positioned(
+              top: 260,
+              right: -200,
+              child: _glow(const Color(0xFF1E8C8A), 420, 0.07)),
+          Positioned(
+              bottom: -120,
+              left: -60,
+              child: _glow(const Color(0xFF3A4A7A), 460, 0.12)),
           Positioned.fill(child: child),
         ]),
       );
 }
 
-/// Glass panel: translucent gradient fill with a light rim. No backdrop blur:
-/// over a plain gradient it looks the same and costs a lot of GPU time.
+/// Glass panel: soft translucent fill, hairline rim, big radius. No backdrop blur:
+/// over a smooth gradient it looks the same and costs a lot of GPU time.
 class GlassCard extends StatelessWidget {
   const GlassCard(
       {super.key,
       required this.child,
-      this.padding = const EdgeInsets.all(16),
-      this.radius = 24,
+      this.padding = const EdgeInsets.all(18),
+      this.radius = 28,
       this.onTap});
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -54,11 +71,11 @@ class GlassCard extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         borderRadius: r,
-        border: Border.all(color: AppColors.glass(0.22), width: 1.5),
+        border: Border.all(color: AppColors.glass(0.09)),
         gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [AppColors.glass(0.07), AppColors.glass(0.02)]),
+            colors: [AppColors.glass(0.07), AppColors.glass(0.03)]),
       ),
       child: child,
     );
@@ -68,82 +85,221 @@ class GlassCard extends StatelessWidget {
         child: InkWell(borderRadius: r, onTap: onTap, child: box),
       );
     }
-    return ClipRRect(
-      borderRadius: r,
-      child: box,
-    );
+    return ClipRRect(borderRadius: r, child: box);
   }
 }
 
-/// Violet-to-coral pill button; greyed out when [onPressed] is null.
-class GradientButton extends StatelessWidget {
-  const GradientButton(
+/// Main action: a solid light pill with dark text; greyed out when [onPressed] is null.
+class PillButton extends StatelessWidget {
+  const PillButton(
       {super.key, required this.label, required this.onPressed, this.icon});
   final String label;
   final IconData? icon;
   final VoidCallback? onPressed;
 
   @override
-  Widget build(BuildContext context) {
-    final on = onPressed != null;
-    return Opacity(
-      opacity: on ? 1 : 0.4,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-            gradient: AppColors.accent,
-            borderRadius: BorderRadius.circular(30),
-            boxShadow: on
-                ? [
-                    BoxShadow(
-                        color: AppColors.blue.withValues(alpha: 0.45),
-                        blurRadius: 16,
-                        offset: const Offset(0, 6))
-                  ]
-                : null),
+  Widget build(BuildContext context) => Opacity(
+        opacity: onPressed == null ? 0.4 : 1,
         child: Material(
-          type: MaterialType.transparency,
+          color: AppColors.ink,
+          borderRadius: BorderRadius.circular(30),
           child: InkWell(
             borderRadius: BorderRadius.circular(30),
             onTap: onPressed,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 if (icon != null) ...[
-                  Icon(icon, size: 18, color: Colors.white),
+                  Icon(icon!, size: 18, color: AppColors.onInk),
                   const SizedBox(width: 6)
                 ],
                 Text(label,
                     style: const TextStyle(
-                        color: Colors.white, fontWeight: FontWeight.w600)),
+                        color: AppColors.onInk, fontWeight: FontWeight.w600)),
               ]),
             ),
           ),
         ),
-      ),
+      );
+}
+
+/// Filter / tab pill: solid light when selected, glass otherwise.
+class PillChip extends StatelessWidget {
+  const PillChip(
+      {super.key,
+      required this.label,
+      required this.selected,
+      required this.onTap,
+      this.icon});
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.ink : AppColors.glass(0.07),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+                color: selected ? AppColors.ink : AppColors.glass(0.10)),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (icon != null) ...[
+              Icon(icon!,
+                  size: 16,
+                  color: selected ? AppColors.onInk : AppColors.muted),
+              const SizedBox(width: 6)
+            ],
+            Text(label,
+                style: TextStyle(
+                    color: selected ? AppColors.onInk : AppColors.muted,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400)),
+          ]),
+        ),
+      );
+}
+
+/// Round glass icon button (back, menu, search ...).
+class RoundButton extends StatelessWidget {
+  const RoundButton(
+      {super.key, required this.icon, required this.onTap, this.tooltip});
+  final IconData icon;
+  final VoidCallback onTap;
+  final String? tooltip;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: tooltip ?? '',
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.glass(0.08),
+                border: Border.all(color: AppColors.glass(0.10))),
+            child: Icon(icon, size: 22, color: AppColors.text),
+          ),
+        ),
+      );
+}
+
+/// Back button, centred title, balancing gap: the top bar of pushed screens.
+class GlassTopBar extends StatelessWidget {
+  const GlassTopBar({super.key, required this.title});
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+          child: Row(children: [
+            RoundButton(
+                icon: SolarIconsOutline.altArrowLeft,
+                tooltip: 'Back',
+                onTap: () => Navigator.maybePop(context)),
+            Expanded(
+                child: Center(
+                    child: Text(title,
+                        style: const TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.w500)))),
+            const SizedBox(width: 48),
+          ]),
+        ),
+      );
+}
+
+/// Two-tone page heading: white first line, muted second ("Total Spent / This month").
+class TwoToneTitle extends StatelessWidget {
+  const TwoToneTitle(this.first, this.second, {super.key});
+  final String first, second;
+
+  @override
+  Widget build(BuildContext context) => Text.rich(
+        TextSpan(children: [
+          TextSpan(
+              text: '$first\n', style: const TextStyle(color: AppColors.text)),
+          TextSpan(
+              text: second, style: const TextStyle(color: AppColors.muted)),
+        ]),
+        style: const TextStyle(
+            fontSize: 34,
+            fontWeight: FontWeight.w400,
+            letterSpacing: -1,
+            height: 1.1),
+      );
+}
+
+/// Amount with light-weight whole part and muted decimals: ₹3,480.00
+class MoneyText extends StatelessWidget {
+  const MoneyText(this.amount,
+      {super.key,
+      this.size = 28,
+      this.color = AppColors.text,
+      this.weight = FontWeight.w400});
+  final double amount;
+  final double size;
+  final Color color;
+  final FontWeight weight;
+
+  static final _whole = NumberFormat.decimalPattern('en_IN');
+
+  @override
+  Widget build(BuildContext context) {
+    final cents = (amount.abs() * 100).round();
+    return Text.rich(
+      TextSpan(children: [
+        TextSpan(
+            text: '${amount < 0 ? '-' : ''}₹${_whole.format(cents ~/ 100)}'),
+        TextSpan(
+            text: '.${(cents % 100).toString().padLeft(2, '0')}',
+            style: TextStyle(color: color.withValues(alpha: 0.5))),
+      ]),
+      style: TextStyle(
+          fontSize: size,
+          color: color,
+          fontWeight: weight,
+          letterSpacing: -size / 30),
     );
   }
 }
 
-/// Rounded tinted tile holding a category icon.
+/// Round (or rounded-square) tinted tile holding an icon.
 class IconTile extends StatelessWidget {
   const IconTile(
-      {super.key, required this.icon, required this.color, this.size = 44});
+      {super.key,
+      required this.icon,
+      required this.color,
+      this.size = 44,
+      this.round = true});
   final IconData icon;
   final Color color;
   final double size;
+  final bool round;
 
   @override
   Widget build(BuildContext context) => Container(
         width: size,
         height: size,
         decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.2),
-            borderRadius: BorderRadius.circular(14)),
-        child: Icon(icon, color: color, size: size * 0.5),
+          shape: round ? BoxShape.circle : BoxShape.rectangle,
+          borderRadius: round ? null : BorderRadius.circular(size * 0.32),
+          color: color.withValues(alpha: 0.16),
+          border: Border.all(color: color.withValues(alpha: 0.25)),
+        ),
+        child: Icon(icon, color: color, size: size * 0.48),
       );
 }
 
-/// Bottom bar of separate floating glass buttons; the selected one is filled with the gradient.
+/// Floating round buttons with a drop shadow; the selected one is a solid light circle.
+/// A blurred, faded band behind them keeps scrolled content from colliding with them.
 class GlassNavBar extends StatelessWidget {
   const GlassNavBar(
       {super.key,
@@ -152,49 +308,107 @@ class GlassNavBar extends StatelessWidget {
       required this.items});
   final int index;
   final ValueChanged<int> onChanged;
-  final List<(IconData, String)> items;
+  final List<(IconData selected, IconData idle, String label)> items;
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: 12),
+  Widget build(BuildContext context) {
+    final bottom = MediaQuery.of(context).padding.bottom;
+    return SizedBox(
+      height: 130 + bottom,
+      child: Stack(alignment: Alignment.bottomCenter, children: [
+        const Positioned.fill(child: EdgeBlur(top: false)),
+        Padding(
+          padding: EdgeInsets.only(bottom: 12 + bottom),
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             for (var i = 0; i < items.length; i++)
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: GestureDetector(
-                  onTap: () => onChanged(i),
-                  child: ClipOval(
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                      // One surface: the gradient (or glass) fills right to the rim.
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        width: 60,
-                        height: 60,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                              color: AppColors.glass(0.22), width: 1.5),
-                          gradient: i == index
-                              ? AppColors.accent
-                              : LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: [
-                                      AppColors.glass(0.07),
-                                      AppColors.glass(0.02)
-                                    ]),
-                        ),
-                        child: Icon(items[i].$1,
-                            size: 26,
-                            color: i == index ? Colors.white : AppColors.muted),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Tooltip(
+                  message: items[i].$3,
+                  child: GestureDetector(
+                    onTap: () => onChanged(i),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      width: 58,
+                      height: 58,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: i == index
+                            ? AppColors.ink
+                            : const Color(0xFF1B1C27),
+                        border: Border.all(
+                            color: AppColors.glass(i == index ? 0 : 0.14)),
+                        boxShadow: [
+                          BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.6),
+                              blurRadius: 18,
+                              offset: const Offset(0, 8)),
+                        ],
                       ),
+                      child: Icon(i == index ? items[i].$1 : items[i].$2,
+                          size: 25,
+                          color:
+                              i == index ? AppColors.onInk : AppColors.muted),
                     ),
                   ),
                 ),
               ),
           ]),
         ),
-      );
+      ]),
+    );
+  }
+}
+
+/// Progressive blur along the top or bottom edge: thin strips whose blur grows
+/// towards the edge (a gradient mask cannot fade a backdrop blur), under a soft
+/// colour fade. Content scrolling under it blurs out instead of cutting off.
+class EdgeBlur extends StatelessWidget {
+  const EdgeBlur({super.key, required this.top, this.strength = 1});
+  final bool top;
+  final double strength; // 1 = full blur; lower is subtler
+  static const _strips = 12;
+  static const _maxSigma = 12.0;
+
+  // Quadratic ease: the strip furthest from the edge is ~0, so the blur fades in without a visible start line.
+  static double _sigma(int i) =>
+      _maxSigma * math.pow(1 - i / _strips, 2) + 0.02;
+
+  @override
+  Widget build(BuildContext context) {
+    final solid = top ? Alignment.topCenter : Alignment.bottomCenter;
+    final clear = top ? Alignment.bottomCenter : Alignment.topCenter;
+    // Strip 0 is at the edge (strongest); the last one is barely blurred.
+    final strips = [
+      for (var i = 0; i < _strips; i++)
+        Expanded(
+          child: ClipRect(
+            child: BackdropFilter(
+              filter: ImageFilter.blur(
+                  sigmaX: _sigma(i) * strength, sigmaY: _sigma(i) * strength),
+              child: const SizedBox.expand(),
+            ),
+          ),
+        ),
+    ];
+    return IgnorePointer(
+      child: Stack(fit: StackFit.expand, children: [
+        Column(children: top ? strips : strips.reversed.toList()),
+        DecoratedBox(
+          decoration: BoxDecoration(
+              gradient: LinearGradient(begin: solid, end: clear, stops: const [
+            0,
+            0.4,
+            0.75,
+            1
+          ], colors: [
+            AppColors.bgTop.withValues(alpha: 0.7 * strength),
+            AppColors.bgTop.withValues(alpha: 0.3 * strength),
+            AppColors.bgTop.withValues(alpha: 0.07 * strength),
+            AppColors.bgTop.withValues(alpha: 0),
+          ])),
+        ),
+      ]),
+    );
+  }
 }

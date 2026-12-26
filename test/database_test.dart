@@ -117,4 +117,11 @@ void main() {
     expect((await db.budgets()).containsKey(id), isFalse);
     expect((await db.categories()).length, 7);
   });
+
+  test('settings: missing is null, set then replace', () async {
+    expect(await db.setting('name'), isNull);
+    await db.setSetting('name', 'Asha');
+    await db.setSetting('name', 'Ravi');
+    expect(await db.setting('name'), 'Ravi');
+  });
 }

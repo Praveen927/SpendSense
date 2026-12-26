@@ -7,8 +7,9 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/glass.dart';
+import 'package:solar_icons/solar_icons.dart';
 
-/// Spending charts with a period filter and a multi-select category filter.
+/// Analytics: spending by category (donut) and over time (area line), with a period filter and a multi-select category filter.
 /// Everything is summed in SQL; this screen only draws and filters.
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -67,17 +68,50 @@ class _DashboardScreenState extends State<DashboardScreen> {
   double get _total => _byCategory.fold(0, (a, c) => a + c.total);
   int get _count => _byCategory.fold(0, (a, c) => a + c.count);
 
+  static Color _shade(Color c, double dl) {
+    final h = HSLColor.fromColor(c);
+    return h.withLightness((h.lightness + dl).clamp(0.0, 1.0)).toColor();
+  }
+
+  // The biggest categories one by one, the rest folded into "Other" (like the list beside the donut).
+  List<({String name, IconData icon, Color color, double total})> get _slices {
+    final out = <({String name, IconData icon, Color color, double total})>[];
+    var other = 0.0;
+    for (var i = 0; i < _byCategory.length; i++) {
+      final c = _app.categoryById(_byCategory[i].categoryId);
+      if (i < 4 || _byCategory.length == 5) {
+        out.add((
+          name: c.name,
+          icon: iconForCategoryKey(c.icon),
+          color: categoryColor(c),
+          total: _byCategory[i].total
+        ));
+      } else {
+        other += _byCategory[i].total;
+      }
+    }
+    if (other > 0) {
+      out.add((
+        name: 'Other',
+        icon: SolarIconsBold.menuDotsCircle,
+        color: const Color(0xFFA5B4CD),
+        total: other
+      ));
+    }
+    return out;
+  }
+
   @override
   Widget build(BuildContext context) {
     return SafeArea(
       bottom: false,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 120),
         children: [
-          Text('Dashboard', style: Theme.of(context).textTheme.headlineMedium),
+          const TwoToneTitle('Spending', 'Analytics'),
           const SizedBox(height: 16),
           _periodFilter(),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           _categoryFilter(),
           const SizedBox(height: 16),
           if (!_loaded)
@@ -92,39 +126,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       style: TextStyle(color: AppColors.muted))),
             )
           else ...[
-            _summary(),
+            _overviewCard(),
             const SizedBox(height: 16),
-            GlassCard(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _section('By category'),
-                    _donut(),
-                    const SizedBox(height: 8),
-                    _legend(),
-                  ]),
-            ),
-            const SizedBox(height: 16),
-            GlassCard(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _section(_period.monthly
-                        ? 'Spending by month'
-                        : 'Spending by day'),
-                    _bars(),
-                  ]),
-            ),
+            _trendCard(),
           ],
         ],
       ),
     );
   }
-
-  Widget _section(String t) => Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: Text(t, style: Theme.of(context).textTheme.titleMedium),
-      );
 
   // ---- filters ------------------------------------------------------------
 
@@ -134,10 +143,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
           for (final p in Period.values)
             Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: ChoiceChip(
-                label: Text(p.label),
+              child: PillChip(
+                label: p.label,
                 selected: _period == p,
-                onSelected: (_) {
+                onTap: () {
                   setState(() => _period = p);
                   _load();
                 },
@@ -151,10 +160,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         child: Row(children: [
           Padding(
             padding: const EdgeInsets.only(right: 8),
-            child: FilterChip(
-              label: const Text('All'),
+            child: PillChip(
+              label: 'All',
               selected: _cats.isEmpty,
-              onSelected: (_) {
+              onTap: () {
                 setState(_cats.clear);
                 _load();
               },
@@ -163,13 +172,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
           for (final c in _app.categories)
             Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: FilterChip(
-                avatar: Icon(iconForCategoryKey(c.icon),
-                    size: 16, color: categoryColor(c)),
-                label: Text(c.name),
+              child: PillChip(
+                icon: iconForCategoryKey(c.icon),
+                label: c.name,
                 selected: _cats.contains(c.id),
-                onSelected: (on) {
-                  setState(() => on ? _cats.add(c.id) : _cats.remove(c.id));
+                onTap: () {
+                  setState(() => _cats.contains(c.id)
+                      ? _cats.remove(c.id)
+                      : _cats.add(c.id));
                   _load();
                 },
               ),
@@ -177,131 +187,173 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ]),
       );
 
-  // ---- summary ------------------------------------------------------------
+  // ---- spending overview: list on the left, donut bleeding off the right edge ------
 
-  Widget _summary() {
+  Widget _overviewCard() {
+    final slices = _slices;
     final perDay = _total / _period.elapsedDays(DateTime.now());
-    Widget tile(String label, String value, {bool last = false}) => Expanded(
-          child: Padding(
-            padding: EdgeInsets.only(right: last ? 0 : 8),
-            child: GlassCard(
-              radius: 20,
-              padding: const EdgeInsets.all(12),
+    final t = _touchedSlice;
+    return GlassCard(
+      padding: const EdgeInsets.all(20),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Expanded(
+              child: Text('Spending Overview',
+                  style: TextStyle(color: AppColors.muted, fontSize: 15))),
+          Text(_period.label, style: const TextStyle(color: AppColors.muted)),
+        ]),
+        const SizedBox(height: 6),
+        MoneyText(_total, size: 36),
+        const SizedBox(height: 4),
+        Text(
+            '$_count ${_count == 1 ? 'entry' : 'entries'} · ${formatInr(perDay)} per day',
+            style: const TextStyle(color: AppColors.green, fontSize: 13)),
+        const SizedBox(height: 18),
+        // List on the left; the donut is one continuous ring that runs off the right edge,
+        // clipped by the card, with about 75% of it visible. The hole (radius 40) is smaller than
+        // the 52 px the centre sits inside the edge, so every slice keeps its inner part in view.
+        SizedBox(
+          height: 220,
+          child: Stack(clipBehavior: Clip.none, children: [
+            Positioned(
+              left: 0,
+              top: 0,
+              bottom: 0,
+              right: 150, // leaves room for the donut's left edge
               child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
-                    Text(label,
-                        style: const TextStyle(
-                            color: AppColors.muted, fontSize: 12)),
-                    const SizedBox(height: 4),
-                    FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(value,
-                            style: Theme.of(context).textTheme.titleMedium)),
+                    for (var i = 0; i < slices.length; i++)
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () =>
+                            setState(() => _touchedSlice = t == i ? null : i),
+                        child: Row(children: [
+                          IconTile(
+                              icon: slices[i].icon,
+                              color: slices[i].color,
+                              size: 38),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                      '${slices[i].name} (${(slices[i].total / _total * 100).round()}%)',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                          color: t == i
+                                              ? AppColors.text
+                                              : AppColors.muted,
+                                          fontSize: 11)),
+                                  FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerLeft,
+                                      child: MoneyText(slices[i].total,
+                                          size: 16,
+                                          weight: t == i
+                                              ? FontWeight.w600
+                                              : FontWeight.w400)),
+                                ]),
+                          ),
+                        ]),
+                      ),
                   ]),
             ),
-          ),
-        );
-    return Row(children: [
-      tile('Total', formatInr(_total)),
-      tile('Entries', '$_count'),
-      tile('Per day', formatInr(perDay), last: true),
-    ]);
-  }
-
-  // ---- donut: tap a slice (or its legend row) to see its amount ------------
-
-  Widget _donut() {
-    final t = _touchedSlice;
-    final touched = t == null ? null : _byCategory[t];
-    final cat = touched == null ? null : _app.categoryById(touched.categoryId);
-    return Column(children: [
-      SizedBox(
-        height: 230,
-        child: Stack(alignment: Alignment.center, children: [
-          // Drop shadow under the pie (a box shadow is far cheaper than a blur layer).
-          Container(
-            width: 190,
-            height: 190,
-            decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: [
-              BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.5),
-                  blurRadius: 24,
-                  offset: const Offset(0, 12)),
-            ]),
-          ),
-          PieChart(PieChartData(
-            sectionsSpace: 2,
-            centerSpaceRadius: 0,
-            pieTouchData: PieTouchData(touchCallback: (event, response) {
-              final i = response?.touchedSection?.touchedSectionIndex;
-              setState(() => _touchedSlice =
-                  event.isInterestedForInteractions && i != null && i >= 0
-                      ? i
-                      : null);
-            }),
-            sections: [
-              for (var i = 0; i < _byCategory.length; i++) _slice(i, i == t),
-            ],
-          )),
-        ]),
-      ),
-      const SizedBox(height: 8),
-      Text(
-          touched == null
-              ? 'Total ${formatInr(_total)}'
-              : '${cat!.name} · ${formatInr(touched.total)} · ${(touched.total / _total * 100).round()}%',
-          style: Theme.of(context).textTheme.titleMedium),
-    ]);
-  }
-
-  static Color _shade(Color c, double dl) {
-    final h = HSLColor.fromColor(c);
-    return h.withLightness((h.lightness + dl).clamp(0.0, 1.0)).toColor();
-  }
-
-  // Lit from the top left: light edge, darker far edge, so slices look raised.
-  PieChartSectionData _slice(int i, bool on) {
-    final c = categoryColor(_app.categoryById(_byCategory[i].categoryId));
-    return PieChartSectionData(
-      value: _byCategory[i].total,
-      gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [_shade(c, 0.12), _shade(c, -0.14)]),
-      radius: on ? 104 : 94,
-      showTitle: false,
+            // Soft drop shadow under the ring (a box shadow is far cheaper than a blur layer).
+            Positioned(
+              right: -64,
+              top: 0,
+              bottom: 0,
+              width: 208,
+              child: Center(
+                child: Container(
+                  width: 192,
+                  height: 192,
+                  decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: [
+                    BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.55),
+                        blurRadius: 22,
+                        offset: const Offset(0, 12)),
+                  ]),
+                ),
+              ),
+            ),
+            Positioned(
+              right: -64,
+              top: 0,
+              bottom: 0,
+              width: 208,
+              child: PieChart(PieChartData(
+                sectionsSpace: 1.5,
+                centerSpaceRadius: 56,
+                pieTouchData: PieTouchData(touchCallback: (event, response) {
+                  final i = response?.touchedSection?.touchedSectionIndex;
+                  if (event.isInterestedForInteractions &&
+                      i != null &&
+                      i >= 0 &&
+                      i < slices.length) {
+                    setState(() => _touchedSlice = i);
+                  }
+                }),
+                sections: [
+                  for (var i = 0; i < slices.length; i++)
+                    PieChartSectionData(
+                      value: slices[i].total,
+                      // Lit from the top left: a lighter edge and a darker far edge make it look raised.
+                      gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            _shade(slices[i].color, 0.1),
+                            _shade(slices[i].color, -0.12)
+                          ]),
+                      radius: i == t ? 46 : 40,
+                      showTitle: false,
+                    ),
+                ],
+              )),
+            ),
+            // Total (or the touched slice) in the hole of the ring.
+            Positioned(
+              right: -64,
+              top: 0,
+              bottom: 0,
+              width: 208,
+              child: IgnorePointer(
+                child: Center(
+                  child: SizedBox(
+                    width: 74,
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Text(t == null ? 'Total' : slices[t].name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              color: AppColors.muted, fontSize: 11)),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                            '₹${formatCompact(t == null ? _total : slices[t].total)}',
+                            style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w500,
+                                letterSpacing: -0.5)),
+                      ),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+          ]),
+        ),
+      ]),
     );
   }
 
-  Widget _legend() => Column(children: [
-        for (var i = 0; i < _byCategory.length; i++)
-          Builder(builder: (_) {
-            final s = _byCategory[i];
-            final c = _app.categoryById(s.categoryId);
-            return ListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              selected: i == _touchedSlice,
-              selectedColor: AppColors.text,
-              leading: IconTile(
-                  icon: iconForCategoryKey(c.icon),
-                  color: categoryColor(c),
-                  size: 38),
-              title: Text(c.name),
-              subtitle:
-                  Text('${s.count} ${s.count == 1 ? 'entry' : 'entries'}'),
-              trailing: Text(formatInr(s.total),
-                  style: const TextStyle(fontWeight: FontWeight.w700)),
-              onTap: () =>
-                  setState(() => _touchedSlice = _touchedSlice == i ? null : i),
-            );
-          }),
-      ]);
+  // ---- trend: smooth area line, touch for a day's amount --------------------------
 
-  // ---- bars: touch a bar for its date and amount ---------------------------
-
-  Widget _bars() {
+  Widget _trendCard() {
     final now = DateTime.now();
     final monthly = _period.monthly;
     final buckets = _period.buckets(now);
@@ -309,87 +361,99 @@ class _DashboardScreenState extends State<DashboardScreen> {
       for (final b in buckets) _byBucket[bucketKey(b, monthly: monthly)] ?? 0.0
     ];
     final maxV = values.fold<double>(0, (a, b) => b > a ? b : a);
-    final step = (buckets.length / 7).ceil(); // keep the x labels readable
+    final step = (buckets.length / 5).ceil(); // keep the x labels readable
     final tipFormat = DateFormat(monthly ? 'MMM yyyy' : 'd MMM');
-    final labelFormat = DateFormat(monthly ? 'MMM' : 'd');
-    final barWidth = monthly ? 18.0 : (buckets.length <= 10 ? 18.0 : 8.0);
-
-    return SizedBox(
-      height: 220,
-      child: BarChart(BarChartData(
-        maxY: maxV * 1.2,
-        alignment: BarChartAlignment.spaceAround,
-        borderData: FlBorderData(show: false),
-        gridData: FlGridData(
-            drawVerticalLine: false,
-            getDrawingHorizontalLine: (_) =>
-                FlLine(color: AppColors.glass(0.1), strokeWidth: 1)),
-        titlesData: FlTitlesData(
-          topTitles: const AxisTitles(),
-          rightTitles: const AxisTitles(),
-          leftTitles: AxisTitles(
-            sideTitles: SideTitles(
-              showTitles: true,
-              reservedSize: 40,
-              getTitlesWidget: (v, meta) => v == meta.max
-                  ? const SizedBox.shrink()
-                  : Text(formatCompact(v),
-                      style: const TextStyle(
-                          color: AppColors.faint, fontSize: 10)),
-            ),
-          ),
-          bottomTitles: AxisTitles(
-            sideTitles: SideTitles(
-              showTitles: true,
-              reservedSize: 24,
-              getTitlesWidget: (v, meta) {
-                final i = v.toInt();
-                if (i % step != 0 || i >= buckets.length) {
-                  return const SizedBox.shrink();
-                }
-                return Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(labelFormat.format(buckets[i]),
-                      style: const TextStyle(
-                          color: AppColors.faint, fontSize: 10)),
-                );
-              },
-            ),
-          ),
-        ),
-        barTouchData: BarTouchData(
-          touchTooltipData: BarTouchTooltipData(
-            getTooltipColor: (_) => AppColors.sheet,
-            getTooltipItem: (group, groupIndex, rod, rodIndex) =>
-                BarTooltipItem(
-              '${tipFormat.format(buckets[groupIndex])}\n${formatInr(rod.toY)}',
-              const TextStyle(color: AppColors.text, fontSize: 12),
-            ),
-          ),
-        ),
-        barGroups: [
-          for (var i = 0; i < values.length; i++)
-            BarChartGroupData(x: i, barRods: [
-              BarChartRodData(
-                toY: values[i],
-                width: barWidth,
-                // Glass tube: clear at the base, bright at the top, light rim, faint track behind.
-                gradient: LinearGradient(
-                    begin: Alignment.bottomCenter,
-                    end: Alignment.topCenter,
-                    colors: [
-                      AppColors.blue.withValues(alpha: 0.55),
-                      AppColors.cyan
-                    ]),
-                borderSide: BorderSide(
-                    color: Colors.white.withValues(alpha: 0.4), width: 1),
-                borderRadius: BorderRadius.circular(barWidth / 2),
-                backDrawRodData: BackgroundBarChartRodData(
-                    show: true, toY: maxV * 1.2, color: AppColors.glass(0.09)),
+    final labelFormat = DateFormat(monthly ? 'MMM' : 'd MMM');
+    final perDay = _total / _period.elapsedDays(now);
+    return GlassCard(
+      padding: const EdgeInsets.all(20),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(
+              child: Text(monthly ? 'Spending by month' : 'Spending Trend',
+                  style:
+                      const TextStyle(color: AppColors.muted, fontSize: 15))),
+          Text(_period.label, style: const TextStyle(color: AppColors.muted)),
+        ]),
+        const SizedBox(height: 6),
+        MoneyText(perDay, size: 32),
+        const SizedBox(height: 4),
+        const Text('average per day',
+            style: TextStyle(color: AppColors.muted, fontSize: 13)),
+        const SizedBox(height: 18),
+        SizedBox(
+          height: 190,
+          child: LineChart(LineChartData(
+            minY: 0,
+            maxY: maxV * 1.25,
+            minX: 0,
+            maxX: (values.length - 1).toDouble().clamp(1, double.infinity),
+            gridData: const FlGridData(show: false),
+            borderData: FlBorderData(show: false),
+            titlesData: FlTitlesData(
+              topTitles: const AxisTitles(),
+              rightTitles: const AxisTitles(),
+              leftTitles: const AxisTitles(),
+              bottomTitles: AxisTitles(
+                sideTitles: SideTitles(
+                  showTitles: true,
+                  reservedSize: 26,
+                  interval: 1,
+                  getTitlesWidget: (v, meta) {
+                    final i = v.toInt();
+                    if (v != i.toDouble() ||
+                        i % step != 0 ||
+                        i >= buckets.length) {
+                      return const SizedBox.shrink();
+                    }
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(labelFormat.format(buckets[i]),
+                          style: const TextStyle(
+                              color: AppColors.faint, fontSize: 11)),
+                    );
+                  },
+                ),
               ),
-            ]),
-        ],
-      )),
+            ),
+            lineTouchData: LineTouchData(
+              touchTooltipData: LineTouchTooltipData(
+                getTooltipColor: (_) => AppColors.sheet,
+                getTooltipItems: (spots) => [
+                  for (final s in spots)
+                    LineTooltipItem(
+                        '${tipFormat.format(buckets[s.x.toInt()])}\n${formatInr(s.y)}',
+                        const TextStyle(color: AppColors.text, fontSize: 12)),
+                ],
+              ),
+            ),
+            lineBarsData: [
+              LineChartBarData(
+                spots: [
+                  for (var i = 0; i < values.length; i++)
+                    FlSpot(i.toDouble(), values[i])
+                ],
+                isCurved: true,
+                curveSmoothness: 0.28,
+                preventCurveOverShooting: true,
+                color: AppColors.accent,
+                barWidth: 2.5,
+                dotData: const FlDotData(show: false),
+                belowBarData: BarAreaData(
+                  show: true,
+                  gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        AppColors.accent.withValues(alpha: 0.35),
+                        AppColors.accent.withValues(alpha: 0)
+                      ]),
+                ),
+              ),
+            ],
+          )),
+        ),
+      ]),
     );
   }
 }

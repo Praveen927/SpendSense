@@ -10,6 +10,7 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/budget_bar.dart';
+import 'package:solar_icons/solar_icons.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.onViewAll});
@@ -120,6 +121,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     });
   }
 
+  static String _greeting() {
+    final h = DateTime.now().hour;
+    return h < 12
+        ? 'Good morning!'
+        : (h < 17 ? 'Good afternoon!' : 'Good evening!');
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = _draft;
@@ -127,89 +135,269 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return SafeArea(
       bottom: false,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 120),
         children: [
-          Text('SpendSense', style: Theme.of(context).textTheme.headlineMedium),
-          const SizedBox(height: 16),
-          _modelBanner(),
-          _totals(),
-          if (_app.budgets[0] != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: GlassCard(
-                radius: 20,
-                padding: const EdgeInsets.all(14),
-                child:
-                    BudgetBar(spent: _app.monthTotal, limit: _app.budgets[0]!),
-              ),
-            ),
-          const SizedBox(height: 16),
           Row(children: [
             Expanded(
-              child: TextField(
-                controller: _input,
-                focusNode: _focus,
-                onChanged: _onChanged,
-                onSubmitted: (_) => _save(),
-                textInputAction: TextInputAction.done,
-                decoration:
-                    const InputDecoration(hintText: 'e.g. dentist 4000'),
-              ),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(_greeting(),
+                        style: const TextStyle(
+                            color: AppColors.muted, fontSize: 14)),
+                    Text(_app.userName.isEmpty ? 'SpendSense' : _app.userName,
+                        style: const TextStyle(
+                            fontSize: 20, fontWeight: FontWeight.w500)),
+                  ]),
             ),
-            const SizedBox(width: 10),
-            GradientButton(label: 'Add', onPressed: canSave ? _save : null),
+            RoundButton(
+                icon: SolarIconsOutline.magnifier,
+                tooltip: 'Search expenses',
+                onTap: widget.onViewAll),
           ]),
-          if (d != null) _previewCard(d),
           const SizedBox(height: 24),
+          _modelBanner(),
+          const TwoToneTitle('Total Spent', 'This month'),
+          const SizedBox(height: 16),
+          _hero(),
+          const SizedBox(height: 16),
+          _entryPill(canSave),
+          if (d != null) _previewCard(d),
+          const SizedBox(height: 28),
           Row(children: [
-            Expanded(
-                child: Text('Recent',
-                    style: Theme.of(context).textTheme.titleMedium)),
-            TextButton(
-                onPressed: widget.onViewAll, child: const Text('View all')),
+            const Expanded(
+                child: Text('Overview',
+                    style:
+                        TextStyle(fontSize: 18, fontWeight: FontWeight.w500))),
+            Text('This month', style: TextStyle(color: AppColors.glass(0.6))),
           ]),
-          const SizedBox(height: 6),
-          if (_app.recent.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(32),
-              child: Center(
-                child: Text(
-                    'No expenses yet. Type one above, e.g. "dentist 4000"',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: AppColors.muted)),
-              ),
-            )
-          else
-            for (final e in _app.recent) ExpenseTile(e),
+          const SizedBox(height: 12),
+          _stats(),
+          const SizedBox(height: 20),
+          _history(),
         ],
       ),
     );
   }
 
-  Widget _totals() {
-    Widget col(String label, double v, {bool gradient = false}) {
-      final style =
-          Theme.of(context).textTheme.headlineMedium!.copyWith(fontSize: 26);
-      final text = Text(formatInr(v), style: style);
-      return Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label, style: const TextStyle(color: AppColors.muted)),
-          const SizedBox(height: 4),
-          gradient
-              ? ShaderMask(
-                  shaderCallback: (r) => AppColors.accent.createShader(r),
-                  blendMode: BlendMode.srcIn,
-                  child: text)
-              : text,
-        ]),
-      );
-    }
-
+  Widget _hero() {
+    final budget = _app.budgets[0];
     return GlassCard(
       padding: const EdgeInsets.all(20),
-      child: Row(children: [
-        col('Today', _app.dayTotal),
-        col('This month', _app.monthTotal, gradient: true),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Expanded(
+              child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: MoneyText(_app.monthTotal, size: 42))),
+          const SizedBox(width: 12),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            const Text('Last month', style: TextStyle(color: AppColors.muted)),
+            Text(formatInr(_app.lastMonthTotal),
+                style: const TextStyle(color: AppColors.faint, fontSize: 12)),
+          ]),
+        ]),
+        const SizedBox(height: 18),
+        if (budget != null)
+          BudgetBar(spent: _app.monthTotal, limit: budget)
+        else
+          Container(
+            height: 44,
+            alignment: Alignment.centerLeft,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              gradient: LinearGradient(colors: [
+                for (final c in AppColors.pastel.colors)
+                  c.withValues(alpha: 0.28),
+              ]),
+            ),
+            child: const Text('Set a monthly budget in More to track it here',
+                style: TextStyle(color: AppColors.muted, fontSize: 13)),
+          ),
+      ]),
+    );
+  }
+
+  Widget _entryPill(bool canSave) => Container(
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+        decoration: BoxDecoration(
+          color: const Color(0xFF080912),
+          borderRadius: BorderRadius.circular(34),
+          border: Border.all(color: AppColors.glass(0.12)),
+        ),
+        child: Row(children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+                shape: BoxShape.circle, color: AppColors.glass(0.10)),
+            child: const Icon(SolarIconsBold.plus, size: 22),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: TextField(
+              controller: _input,
+              focusNode: _focus,
+              onChanged: _onChanged,
+              onSubmitted: (_) => _save(),
+              textInputAction: TextInputAction.done,
+              decoration: const InputDecoration(
+                hintText: 'Type an expense, e.g. dentist 4000',
+                filled: false,
+                isCollapsed: true,
+                contentPadding: EdgeInsets.zero,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+              ),
+            ),
+          ),
+          GestureDetector(
+            onTap: canSave ? _save : null,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: canSave ? AppColors.ink : AppColors.glass(0.10)),
+              child: Icon(SolarIconsOutline.arrowUp,
+                  size: 22, color: canSave ? AppColors.onInk : AppColors.faint),
+            ),
+          ),
+        ]),
+      );
+
+  Widget _stat(IconData icon, Color color, String label, Widget big,
+          Widget caption) =>
+      Expanded(
+        child: GlassCard(
+          padding: const EdgeInsets.all(16),
+          radius: 26,
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              IconTile(icon: icon, color: color, size: 34),
+              const SizedBox(width: 10),
+              Expanded(
+                  child: Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: AppColors.muted))),
+            ]),
+            const SizedBox(height: 14),
+            FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: big),
+            const SizedBox(height: 6),
+            caption,
+          ]),
+        ),
+      );
+
+  Widget _stats() {
+    final now = DateTime.now();
+    final y = _app.yesterdayTotal;
+    final change = y > 0 ? (_app.dayTotal - y) / y * 100 : null;
+    final up = (change ?? 0) > 0;
+    Widget small(String t, {Color color = AppColors.muted}) => Text(t,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(color: color, fontSize: 12));
+    // The biggest category this month, if any.
+    final top = _app.monthByCategory.entries.isEmpty
+        ? null
+        : _app.monthByCategory.entries
+            .reduce((a, b) => a.value >= b.value ? a : b);
+    final topCat = top == null ? null : _app.categoryById(top.key);
+    return Column(children: [
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _stat(
+            SolarIconsBold.calendar,
+            const Color(0xFF5CC9FB),
+            'Today',
+            MoneyText(_app.dayTotal, size: 24),
+            change == null
+                ? small(y == 0 ? 'Nothing spent yesterday' : '')
+                : small(
+                    '${up ? '↗' : '↘'} ${change.abs().round()}% vs yesterday',
+                    color: up ? AppColors.amber : AppColors.green)),
+        const SizedBox(width: 12),
+        _stat(
+            SolarIconsBold.chart,
+            const Color(0xFFA98BFA),
+            'Avg per day',
+            MoneyText(_app.monthTotal / now.day, size: 24),
+            small('over ${now.day} ${now.day == 1 ? 'day' : 'days'}')),
+      ]),
+      const SizedBox(height: 12),
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _stat(
+            SolarIconsBold.billList,
+            const Color(0xFF32D6B9),
+            'Entries',
+            Text('${_app.monthCount}',
+                style: const TextStyle(fontSize: 24, letterSpacing: -0.8)),
+            small('this month')),
+        const SizedBox(width: 12),
+        _stat(
+            topCat == null
+                ? SolarIconsBold.widget
+                : iconForCategoryKey(topCat.icon),
+            topCat == null ? AppColors.muted : categoryColor(topCat),
+            'Top category',
+            Text(topCat?.name ?? '—',
+                style: const TextStyle(fontSize: 20, letterSpacing: -0.5)),
+            small(top == null ? 'No spending yet' : formatInr(top.value))),
+      ]),
+    ]);
+  }
+
+  Widget _history() {
+    final rows = <Widget>[];
+    String? last;
+    for (final e in _app.recent) {
+      final label = dateLabel(e.date);
+      if (label != last) {
+        last = label;
+        rows.add(Padding(
+          padding: const EdgeInsets.only(top: 12, bottom: 2),
+          child: Text(label,
+              style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+        ));
+      }
+      rows.add(ExpenseRow(e));
+    }
+    return GlassCard(
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Expanded(
+              child: Text('Transaction History',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500))),
+          TextButton(
+            onPressed: widget.onViewAll,
+            child: const Row(mainAxisSize: MainAxisSize.min, children: [
+              Text('View all', style: TextStyle(color: AppColors.muted)),
+              Icon(SolarIconsOutline.altArrowRight, size: 18, color: AppColors.muted),
+            ]),
+          ),
+        ]),
+        if (rows.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 28),
+            child: Center(
+              child: Text(
+                  'No expenses yet. Type one above, e.g. "dentist 4000"',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: AppColors.muted)),
+            ),
+          )
+        else
+          ...rows,
       ]),
     );
   }
@@ -219,11 +407,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         padding: const EdgeInsets.only(bottom: 16),
         child: GlassCard(padding: const EdgeInsets.all(14), child: child));
     switch (_app.status) {
+      case ModelStatus.notStarted:
+        return wrap(Row(children: [
+          const Icon(SolarIconsBold.cloudDownload, color: AppColors.accent),
+          const SizedBox(width: 12),
+          const Expanded(
+              child: Text('Download the offline model (23 MB, one time) so entries are sorted for you.')),
+          TextButton(onPressed: _app.allowModel, child: const Text('Download')),
+        ]));
       case ModelStatus.ready:
         return const SizedBox.shrink();
       case ModelStatus.failed:
         return wrap(Row(children: [
-          const Icon(Icons.cloud_off, color: AppColors.amber),
+          const Icon(SolarIconsBold.cloudCross, color: AppColors.amber),
           const SizedBox(width: 12),
           Expanded(
               child: Text('Offline model not ready\n${_app.error}',
@@ -254,24 +450,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(
-              child: Text(
-                  d.amount == null ? 'Add an amount' : formatInr(d.amount!),
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleMedium
-                      ?.copyWith(fontSize: 20)),
+              child: d.amount == null
+                  ? const Text('Add an amount',
+                      style: TextStyle(fontSize: 18, color: AppColors.muted))
+                  : MoneyText(d.amount!, size: 28),
             ),
-            ActionChip(
-              avatar: Icon(iconForCategoryKey(cat.icon),
-                  size: 16, color: categoryColor(cat)),
-              label: Text(cat.name),
-              onPressed: () async {
+            PillChip(
+              icon: iconForCategoryKey(cat.icon),
+              label: cat.name,
+              selected: false,
+              onTap: () async {
                 final c = await _pickCategory();
                 if (c != null) setState(() => _picked = c.name);
               },
             ),
           ]),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Text(_picked != null ? 'Your choice. I will remember it.' : d.reason,
               style: const TextStyle(color: AppColors.muted, fontSize: 12)),
         ]),

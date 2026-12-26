@@ -6,6 +6,8 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/expense_tile.dart';
+import '../widgets/glass.dart';
+import 'package:solar_icons/solar_icons.dart';
 
 /// Every expense, newest first, with a search box and a category filter.
 class TransactionsScreen extends StatefulWidget {
@@ -38,15 +40,28 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   @override
   Widget build(BuildContext context) {
     final list = _app.expenses;
+    final items = <Widget>[];
+    String? last;
+    for (final e in list) {
+      final label = dateLabel(e.date);
+      if (label != last) {
+        last = label;
+        items.add(Padding(
+          padding: const EdgeInsets.fromLTRB(4, 14, 0, 8),
+          child: Text(label, style: const TextStyle(color: AppColors.muted)),
+        ));
+      }
+      items.add(ExpenseTile(e));
+    }
     final filtered = _app.search.isNotEmpty || _app.filterCategory != null;
     return SafeArea(
       bottom: false,
       child: CustomScrollView(slivers: [
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
           sliver: SliverList(
             delegate: SliverChildListDelegate([
-              Text('Transactions', style: Theme.of(context).textTheme.headlineMedium),
+              const TwoToneTitle('All', 'Transactions'),
               const SizedBox(height: 16),
               TextField(
                 controller: _box,
@@ -54,11 +69,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
                   hintText: 'Search expenses',
-                  prefixIcon: const Icon(Icons.search, color: AppColors.muted),
+                  prefixIcon: const Icon(SolarIconsOutline.magnifier, color: AppColors.muted),
                   suffixIcon: _box.text.isEmpty
                       ? null
                       : IconButton(
-                          icon: const Icon(Icons.close, color: AppColors.muted),
+                          icon: const Icon(SolarIconsOutline.closeCircle, color: AppColors.muted),
                           onPressed: () {
                             _box.clear();
                             unawaited(_app.setFilter(query: ''));
@@ -72,20 +87,22 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 child: Row(children: [
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: const Text('All'),
+                    child: PillChip(
+                      label: 'All',
                       selected: _app.filterCategory == null,
-                      onSelected: (_) => unawaited(_app.setFilter(clearCategory: true)),
+                      onTap: () =>
+                          unawaited(_app.setFilter(clearCategory: true)),
                     ),
                   ),
                   for (final c in _app.categories)
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        avatar: Icon(iconForCategoryKey(c.icon), size: 16, color: categoryColor(c)),
-                        label: Text(c.name),
+                      child: PillChip(
+                        icon: iconForCategoryKey(c.icon),
+                        label: c.name,
                         selected: _app.filterCategory == c.id,
-                        onSelected: (_) => unawaited(_app.setFilter(categoryId: c.id)),
+                        onTap: () =>
+                            unawaited(_app.setFilter(categoryId: c.id)),
                       ),
                     ),
                 ]),
@@ -106,11 +123,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           )
         else
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
-            // Rows are built lazily: only the ones on screen.
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 120),
+            // Date headers and rows are built lazily: only the ones on screen.
             sliver: SliverList.builder(
-              itemCount: list.length,
-              itemBuilder: (_, i) => ExpenseTile(list[i]),
+              itemCount: items.length,
+              itemBuilder: (_, i) => items[i],
             ),
           ),
       ]),
