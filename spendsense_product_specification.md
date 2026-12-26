@@ -20,6 +20,18 @@ A tiny, offline expense tracker for Android. You type a normal phrase such as `d
 
 The home screen shows the month total, the input and preview, and the list of the latest 200 expenses.
 
+### 2.0 Dashboard
+
+The chart icon on the home screen opens a dashboard:
+
+- **Filters:** a period (This month, Last month, Last 7 days, Last 30 days, This year) and any number of categories (none selected means all).
+- **Summary:** total, number of entries, and average per day (days that have started so far in the period).
+- **Donut chart** of spending by category. Touching a slice, or tapping its row in the list below, shows that category's amount and share in the centre.
+- **Bar chart** of spending by day, or by month for "This year". Touching a bar shows its date and amount. Days with no spending are drawn as empty bars.
+- **Empty state:** "No expenses for these filters" when nothing matches.
+
+All figures come from SQL aggregations, not from the charts. The charts are drawn with `fl_chart`.
+
 ### 2.1 Daily reminder
 
 Once a day at 8:00 PM (the phone's time zone) a notification says: "How did today go? Check your dashboard and add your new expenses." It is a local notification set up by the app itself, with no server, so it works offline. It keeps firing after a reboot. The time is fixed in code (`Reminders.hour`); there is no settings screen. If notifications are denied at the Android prompt (Android 13+), no reminder is set. The delivery is inexact and can arrive a few minutes late.
@@ -77,7 +89,7 @@ Measured on one Android phone (arm64) in a debug build:
 
 ## 8. Known limitations
 
-- **Reminder and widget are untested on a device so far** (as of this edit). The widget cannot be checked by `flutter test`.
+- **Reminder, widget and dashboard are untested on a device so far** (as of this edit). The dashboard is covered by a widget test that renders both charts, applies filters and checks the empty state, but not by touch interaction. The widget cannot be checked by `flutter test`.
 - **Android arm64 only.** The model file is the arm64 build; an x86 emulator will not run it. Web and iOS are not set up.
 - **One expense per entry**, and the first number in the text is taken as the amount.
 - **Rupees only.** There is no currency detection.
@@ -87,9 +99,9 @@ Measured on one Android phone (arm64) in a debug build:
 - **Not backed up.** Android auto-backup is off so that money data never leaves the phone; a new phone starts empty.
 - **Release signing** needs your own keystore (`android/key.properties`); until then release builds are signed with the debug key.
 
-## 9. Not built (removed in the 0.2.0 rewrite)
+## 9. Not built (removed in the 0.2.0 rewrite; the dashboard has since been added back)
 
-Budgets and budget alerts, charts and analytics, the Ask-SpendSense Q&A, recurring expenses, JSON backup, and the on-device Qwen LLM. Earlier versions of this document specified them; the code is still in git at commit `2ce2dc1`, the last commit before the rewrite.
+Budgets and budget alerts, spending forecasts, the Ask-SpendSense Q&A, recurring expenses, JSON backup, and the on-device Qwen LLM. Earlier versions of this document specified them; the code is still in git at commit `2ce2dc1`, the last commit before the rewrite.
 
 ## 10. Possible next steps
 
@@ -105,7 +117,7 @@ Budgets and budget alerts, charts and analytics, the Ask-SpendSense Q&A, recurri
 - `lib/ai/`: `text.dart`, `symspell.dart`, `wordpiece.dart`, `embedder.dart`, `classifier.dart`, `model_store.dart`
 - `lib/state/app_state.dart`: the single `ChangeNotifier` that ties it together
 - `lib/data/app_database.dart`, `lib/models/models.dart`
-- `lib/screens/home_screen.dart`: the only screen
+- `lib/screens/home_screen.dart`, `lib/screens/dashboard_screen.dart`, `lib/dashboard/period.dart`: the two screens and the filter periods
 - `assets/examples.json`, `assets/dictionary.json`
-- Tests (`flutter test`, 14 passing): `text_test.dart` (payment-token stripping, amounts, dates, spelling), `classifier_test.dart` (nearest-example logic with a fake embedder, WordPiece), `database_test.dart` (categories, SQL month total, category change, taught phrases). The real ONNX model is not covered by tests; it only runs on a device.
+- Tests (`flutter test`, 24 passing; also `dashboard_test.dart`, `formatters_test.dart`): `text_test.dart` (payment-token stripping, amounts, dates, spelling), `classifier_test.dart` (nearest-example logic with a fake embedder, WordPiece), `database_test.dart` (categories, SQL month total, category change, taught phrases). The real ONNX model is not covered by tests; it only runs on a device.
 - Debug logging goes through `lib/log.dart` and prints only in debug builds, so nothing the user types reaches the device log in release.

@@ -96,6 +96,39 @@ class AppDatabase {
   Future<double> dayTotal(DateTime day) =>
       _sum(DateTime(day.year, day.month, day.day), DateTime(day.year, day.month, day.day + 1));
 
+  static String _marks(int n) => List.filled(n, '?').join(',');
+
+  ({String where, List<Object?> args}) _filter(DateTime from, DateTime to, Set<int>? categoryIds) => (
+        where: 'transaction_date >= ? AND transaction_date < ?'
+            '${categoryIds == null || categoryIds.isEmpty ? '' : ' AND category_id IN (${_marks(categoryIds.length)})'}',
+        args: [from.toIso8601String(), to.toIso8601String(), ...?categoryIds],
+      );
+
+  /// Spending per category in [from, to). An empty/null [categoryIds] means all.
+  Future<List<({int categoryId, double total, int count})>> spendByCategory(
+      DateTime from, DateTime to, {Set<int>? categoryIds}) async {
+    final f = _filter(from, to, categoryIds);
+    final rows = await (await db).rawQuery(
+        'SELECT category_id, SUM(amount) AS t, COUNT(*) AS n FROM transactions '
+        'WHERE ${f.where} GROUP BY category_id ORDER BY t DESC',
+        f.args);
+    return [
+      for (final r in rows)
+        (categoryId: r['category_id'] as int, total: (r['t'] as num).toDouble(), count: r['n'] as int)
+    ];
+  }
+
+  /// Spending per day (`2026-12-27`) or month (`2026-12`) in [from, to).
+  Future<Map<String, double>> spendByBucket(DateTime from, DateTime to,
+      {required bool monthly, Set<int>? categoryIds}) async {
+    final f = _filter(from, to, categoryIds);
+    final rows = await (await db).rawQuery(
+        'SELECT substr(transaction_date, 1, ${monthly ? 7 : 10}) AS k, SUM(amount) AS t '
+        'FROM transactions WHERE ${f.where} GROUP BY k',
+        f.args);
+    return {for (final r in rows) r['k'] as String: (r['t'] as num).toDouble()};
+  }
+
   Future<void> addExample(String phrase, int categoryId) async =>
       (await db).insert('examples',
           {'phrase': phrase.trim().toLowerCase(), 'category_id': categoryId},

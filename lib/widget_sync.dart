@@ -11,11 +11,8 @@ class WidgetSync {
     await HomeWidget.saveWidgetData('today', formatInr(today));
     await HomeWidget.saveWidgetData('month', formatInr(month));
     // The widget shows zero if these no longer match the current day/month.
-    await HomeWidget.saveWidgetData('day', _day(now));
+    await HomeWidget.saveWidgetData('day', dayKey(now));
     await HomeWidget.saveWidgetData('monthKey', monthKey(now));
     await HomeWidget.updateWidget(qualifiedAndroidName: provider);
   }
-
-  static String _day(DateTime d) =>
-      '${monthKey(d)}-${d.day.toString().padLeft(2, '0')}';
 }

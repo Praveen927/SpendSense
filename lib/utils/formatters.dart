@@ -31,3 +31,15 @@ String formatInr(double amount) =>
 
 String monthKey(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}';
+
+String dayKey(DateTime d) => '${monthKey(d)}-${d.day.toString().padLeft(2, '0')}';
+
+/// Short Indian-style amount for chart axes: 950, 1.2k, 3.4L, 1.1Cr.
+String formatCompact(double v) {
+  String f(double x, String unit) =>
+      '${x.toStringAsFixed(x < 10 ? 1 : 0).replaceAll(RegExp(r'\.0$'), '')}$unit';
+  if (v >= 1e7) return f(v / 1e7, 'Cr');
+  if (v >= 1e5) return f(v / 1e5, 'L');
+  if (v >= 1e3) return f(v / 1e3, 'k');
+  return v.round().toString();
+}

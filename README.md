@@ -3,6 +3,7 @@
 A tiny offline expense tracker for Android. Type `dentist 4000` or `swigy 250`; SpendSense fixes the spelling, finds the amount and files the expense under a category. Your data never leaves the phone.
 
 - **Smart entry:** payment tokens (UPI, GPay…) and transaction ids are ignored, typos are corrected, and a small on-device model (MiniLM, 23 MB, downloaded once) picks the category. It learns from your corrections.
+- **Dashboard:** donut and bar charts with period and category filters. Touch a slice or bar for the exact amount.
 - **Daily reminder:** one notification at 8 PM to check your spending and add entries.
 - **Home-screen widget:** today's and this month's spending. Tap it to add an expense.
 

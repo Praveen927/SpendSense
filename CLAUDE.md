@@ -7,7 +7,7 @@ Tiny offline expense tracker (Flutter, Android). Type "dentist 4000"; it is file
 ```bash
 flutter pub get
 flutter run                # Android device (the model is arm64-only)
-flutter test               # test/text_test.dart, classifier_test.dart, database_test.dart
+flutter test               # test/text_test.dart, classifier_test.dart, database_test.dart, dashboard_test.dart, formatters_test.dart
 flutter analyze
 ```
 
@@ -19,6 +19,10 @@ flutter analyze
 3. `lib/ai/classifier.dart`: embed the description with MiniLM-L6 (`embedder.dart`, ONNX Runtime via `flutter_onnxruntime`) and take the category of the nearest example phrase. Similarity below 0.45 means `Others`.
 
 There is no training. Categories are defined by example phrases in `assets/examples.json`. A one-tap category fix stores the phrase in the `examples` table and adds it to the classifier, so it learns the user's wording.
+
+## Dashboard
+
+`lib/screens/dashboard_screen.dart` (opened from the chart icon on the home screen): a period filter (`lib/dashboard/period.dart`) and a multi-select category filter drive a donut chart by category and a bar chart by day (by month for "This year"), built with `fl_chart`. All sums come from SQL (`AppDatabase.spendByCategory` / `spendByBucket`); the screen only draws them. Touch a donut slice or a bar for its amount.
 
 ## Reminder and widget
 

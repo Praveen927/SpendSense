@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:home_widget/home_widget.dart';
 
 import '../models/models.dart';
+import 'dashboard_screen.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../utils/formatters.dart';
@@ -114,7 +115,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final d = _draft;
     final canSave = d != null && (d.amount ?? 0) > 0;
     return Scaffold(
-      appBar: AppBar(title: const Text('SpendSense')),
+      appBar: AppBar(title: const Text('SpendSense'), actions: [
+        IconButton(
+          tooltip: 'Dashboard',
+          icon: const Icon(Icons.bar_chart_rounded),
+          onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const DashboardScreen())),
+        ),
+      ]),
       body: Column(children: [
         _modelBanner(),
         Padding(
