@@ -18,6 +18,7 @@ import '../ai/text.dart';
 import '../data/app_database.dart';
 import '../log.dart';
 import '../models/models.dart';
+import '../utils/formatters.dart';
 import '../widget_sync.dart';
 
 /// notStarted: the user has not agreed to the one-time download yet.
@@ -44,7 +45,8 @@ class AppState extends ChangeNotifier {
   ModelStatus status = ModelStatus.notStarted;
   String userName = '';
   bool onboarded = false;
-  bool modelOnDevice = false; // already downloaded (e.g. before onboarding existed)
+  bool modelOnDevice =
+      false; // already downloaded (e.g. before onboarding existed)
   double progress = 0; // download, then example embedding
   String? error;
 
@@ -244,16 +246,15 @@ class AppState extends ChangeNotifier {
 
   /// Writes every expense to a CSV file and opens the share sheet.
   Future<void> exportCsv() async {
-    String q(String s) => '"${s.replaceAll('"', '""')}"';
     final all = await db.expenses();
     final b = StringBuffer('date,amount,category,description,typed\n');
     for (final e in all) {
       b.writeln([
         e.date.toIso8601String().substring(0, 10),
         e.amount,
-        q(categoryById(e.categoryId).name),
-        q(e.description),
-        q(e.rawInput)
+        csvText(categoryById(e.categoryId).name),
+        csvText(e.description),
+        csvText(e.rawInput)
       ].join(','));
     }
     final dir = await getTemporaryDirectory();

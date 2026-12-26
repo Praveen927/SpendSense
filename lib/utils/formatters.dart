@@ -1,7 +1,15 @@
 import '../models/models.dart';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:solar_icons/solar_icons.dart';
+
+/// A CSV text cell: quoted, and a leading = + - @ is defused so a spreadsheet
+/// does not run it as a formula.
+String csvText(String s) {
+  final safe = RegExp(r'^[=+\-@\t\r]').hasMatch(s) ? "'$s" : s;
+  return '"${safe.replaceAll('"', '""')}"';
+}
 
 /// Category.icon is a key into this map (see AppDatabase seed data).
 const Map<String, IconData> categoryIcons = {

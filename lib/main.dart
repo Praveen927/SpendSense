@@ -49,10 +49,14 @@ class _BootState extends State<_Boot> {
   }
 
   Future<void> _start() async {
-    await Future.wait([
-      AppState.instance.init(),
-      Future<void>.delayed(const Duration(milliseconds: 1400)),
-    ]);
+    try {
+      await Future.wait([
+        AppState.instance.init(),
+        Future<void>.delayed(const Duration(milliseconds: 1400)),
+      ]);
+    } catch (e) {
+      log('start-up failed: $e'); // carry on: Home shows what it can
+    }
     if (!mounted) return;
     if (AppState.instance.onboarded) {
       unawaited(_enterApp());
@@ -78,7 +82,8 @@ class _BootState extends State<_Boot> {
           _Phase.onboarding => OnboardingScreen(
               key: const ValueKey('onboarding'),
               onDone: (name, download) async {
-                await AppState.instance.completeOnboarding(name, download: download);
+                await AppState.instance
+                    .completeOnboarding(name, download: download);
                 unawaited(_enterApp());
               }),
           _Phase.home => const RootShell(key: ValueKey('home')),

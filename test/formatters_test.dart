@@ -10,6 +10,13 @@ void main() {
     expect(formatInr(250.5), '₹250.50');
   });
 
+  test('csv cells are quoted and formulas defused', () {
+    expect(csvText('tea'), '"tea"');
+    expect(csvText('say "hi"'), '"say ""hi"""');
+    expect(csvText('=SUM(A1)'), '"\'=SUM(A1)"');
+    expect(csvText('-5 refund'), '"\'-5 refund"');
+  });
+
   test('month key is zero-padded (the widget compares it as text)', () {
     expect(monthKey(DateTime(2026, 3, 9)), '2026-03');
   });

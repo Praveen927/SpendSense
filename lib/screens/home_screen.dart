@@ -26,6 +26,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final _app = AppState.instance;
   Timer? _debounce;
   Draft? _draft;
+  String _draftText = ''; // the text _draft was read from
   String? _picked; // category the user chose over the suggestion
   bool _saving = false;
 
@@ -83,6 +84,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (!mounted || _input.text != text) return; // typed on meanwhile
     setState(() {
       _draft = d;
+      _draftText = text;
       _picked = null;
     });
   }
@@ -103,11 +105,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       );
 
   Future<void> _save() async {
-    final d = _draft;
-    if (_saving || d == null || d.amount == null || d.amount! <= 0) return;
+    if (_saving) return;
     _saving = true;
     final text = _input.text.trim();
     try {
+      // Sent before the 300 ms pause ended: read the final text, not an older draft.
+      if (_draftText != _input.text) {
+        _debounce?.cancel();
+        await _parse(_input.text);
+      }
+      final d = _draft;
+      if (d == null || d.amount == null || d.amount! <= 0 || !mounted) return;
       await _app.add(d, text, categoryName: _picked);
     } finally {
       _saving = false;
@@ -382,7 +390,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             onPressed: widget.onViewAll,
             child: const Row(mainAxisSize: MainAxisSize.min, children: [
               Text('View all', style: TextStyle(color: AppColors.muted)),
-              Icon(SolarIconsOutline.altArrowRight, size: 18, color: AppColors.muted),
+              Icon(SolarIconsOutline.altArrowRight,
+                  size: 18, color: AppColors.muted),
             ]),
           ),
         ]),
@@ -412,7 +421,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           const Icon(SolarIconsBold.cloudDownload, color: AppColors.accent),
           const SizedBox(width: 12),
           const Expanded(
-              child: Text('Download the offline model (23 MB, one time) so entries are sorted for you.')),
+              child: Text(
+                  'Download the offline model (23 MB, one time) so entries are sorted for you.')),
           TextButton(onPressed: _app.allowModel, child: const Text('Download')),
         ]));
       case ModelStatus.ready:
