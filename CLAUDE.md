@@ -13,6 +13,10 @@ flutter analyze
 
 ## How it works
 
+Before that, `AppState.ask` (`lib/ai/ask.dart` `parseQuestion`) checks whether the text is a question with no amount ("how much on food this week?", "biggest expense last month", "which category most?"). If so Home shows an answer card and saves nothing; kinds are total, biggest, count, top category, per day, and the numbers come from SQL (`AppDatabase.summary`, `spendByCategory`, `expenses(biggestFirst:)`). Keyword rules, not the model, so it also works before the download.
+
+Typed text is first split by `splitEntries` (`lib/ai/text.dart`): "dentist 4000, taxi 200 and lunch 150" becomes three entries, but only when every part has its own words and amount. `AppState.previewAll` returns one `Draft` per entry. `AppState.add` returns budget warnings (80% / 100% of the overall or category limit, `budgetAlert` in `formatters.dart`); Home shows them in a snackbar.
+
 `AppState.preview(text)` in `lib/state/app_state.dart`:
 1. `lib/ai/text.dart`: strip UPI/gpay/txn tokens, extract amount, date, description.
 2. `lib/ai/symspell.dart`: spell-correct (`assets/dictionary.json` + words from the examples) only as a second opinion for the classifier. The user's own words are saved and shown, never replaced. Words under 8 letters allow 1 edit, so "snooker" cannot become "scooter".

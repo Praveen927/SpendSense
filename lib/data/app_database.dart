@@ -115,7 +115,8 @@ class AppDatabase {
       DateTime? to,
       int? limit,
       String search = '',
-      int? categoryId}) async {
+      int? categoryId,
+      bool biggestFirst = false}) async {
     final where = <String>[];
     final args = <Object?>[];
     if (from != null) {
@@ -132,20 +133,48 @@ class AppDatabase {
     }
     final q = search.trim();
     if (q.isNotEmpty) {
-      where.add(
-          "(description LIKE ? ESCAPE '\\' OR raw_input LIKE ? ESCAPE '\\')");
-      final like =
-          '%${q.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_')}%';
+      where.add(_searchSql);
       args
-        ..add(like)
-        ..add(like);
+        ..add(_like(q))
+        ..add(_like(q));
     }
     final rows = await (await db).query('transactions',
         where: where.isEmpty ? null : where.join(' AND '),
         whereArgs: args.isEmpty ? null : args,
-        orderBy: 'transaction_date DESC, id DESC',
+        orderBy: biggestFirst
+            ? 'amount DESC, id DESC'
+            : 'transaction_date DESC, id DESC',
         limit: limit);
     return rows.map(Expense.fromMap).toList();
+  }
+
+  static const _searchSql =
+      "(description LIKE ? ESCAPE '\\' OR raw_input LIKE ? ESCAPE '\\')";
+
+  static String _like(String q) =>
+      '%${q.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_')}%';
+
+  /// Total and entry count in [from, to), optionally for one category or a search word.
+  Future<({double total, int count})> summary(DateTime from, DateTime to,
+      {int? categoryId, String search = ''}) async {
+    final where = ['transaction_date >= ?', 'transaction_date < ?'];
+    final args = <Object?>[from.toIso8601String(), to.toIso8601String()];
+    if (categoryId != null) {
+      where.add('category_id = ?');
+      args.add(categoryId);
+    }
+    if (search.trim().isNotEmpty) {
+      where.add(_searchSql);
+      args
+        ..add(_like(search.trim()))
+        ..add(_like(search.trim()));
+    }
+    final r = (await (await db).rawQuery(
+            'SELECT COALESCE(SUM(amount), 0) AS t, COUNT(*) AS n '
+            'FROM transactions WHERE ${where.join(' AND ')}',
+            args))
+        .first;
+    return (total: (r['t'] as num).toDouble(), count: r['n'] as int);
   }
 
   Future<double> _sum(DateTime from, DateTime to) async {

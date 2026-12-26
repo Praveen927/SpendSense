@@ -20,4 +20,15 @@ void main() {
   test('month key is zero-padded (the widget compares it as text)', () {
     expect(monthKey(DateTime(2026, 3, 9)), '2026-03');
   });
+
+  test('budget alerts fire once on crossing 80% and 100%', () {
+    expect(budgetAlert('Food', 700, 50, null), isNull);
+    expect(budgetAlert('Food', 700, 50, 1000), isNull);
+    expect(budgetAlert('Food', 700, 100, 1000), contains('80%'));
+    expect(budgetAlert('Food', 810, 50, 1000), isNull);
+    expect(budgetAlert('Food', 900, 100, 1000), contains('used up'));
+    expect(budgetAlert('Food', 900, 300, 1000), contains('over'));
+    expect(budgetAlert('Food', 1200, 50, 1000), isNull);
+    expect(budgetAlert('Food', 100, 950, 1000), contains('over'));
+  });
 }

@@ -124,4 +124,21 @@ void main() {
     await db.setSetting('name', 'Ravi');
     expect(await db.setting('name'), 'Ravi');
   });
+
+  test('summary counts a category or a search word in a period', () async {
+    Future<void> add(double a, String c, String d, String day) =>
+        db.insertExpense(Expense(
+            amount: a, categoryId: cat[c]!, description: d, rawInput: d, date: DateTime.parse(day)));
+    await add(100, 'Food & Dining', 'Coffee', '2034-05-02');
+    await add(250, 'Food & Dining', 'Dinner', '2034-05-03');
+    await add(900, 'Shopping', 'Coffee maker', '2034-05-04');
+    await add(50, 'Food & Dining', 'Coffee', '2034-06-01');
+    final may = DateTime(2034, 5), june = DateTime(2034, 6);
+    expect((await db.summary(may, june)).total, 1250);
+    final food = await db.summary(may, june, categoryId: cat['Food & Dining']);
+    expect((food.total, food.count), (350, 2));
+    expect((await db.summary(may, june, search: 'coffee')).count, 2);
+    final top = await db.expenses(from: may, to: june.subtract(const Duration(microseconds: 1)), limit: 1, biggestFirst: true);
+    expect(top.single.amount, 900);
+  });
 }

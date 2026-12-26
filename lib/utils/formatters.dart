@@ -11,6 +11,21 @@ String csvText(String s) {
   return '"${safe.replaceAll('"', '""')}"';
 }
 
+/// Message when adding [added] to [before] crosses 80% or 100% of [limit], else null.
+String? budgetAlert(String label, double before, double added, double? limit) {
+  if (limit == null || limit <= 0) return null;
+  final after = before + added;
+  if (before < limit && after >= limit) {
+    return after > limit
+        ? '$label: ${formatInr(after - limit)} over the ${formatInr(limit)} budget'
+        : '$label: the ${formatInr(limit)} budget is used up';
+  }
+  if (before < limit * 0.8 && after >= limit * 0.8) {
+    return '$label: 80% of the ${formatInr(limit)} budget used';
+  }
+  return null;
+}
+
 /// Category.icon is a key into this map (see AppDatabase seed data).
 const Map<String, IconData> categoryIcons = {
   'food': SolarIconsBold.chefHat,

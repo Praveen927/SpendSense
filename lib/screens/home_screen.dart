@@ -25,9 +25,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   StreamSubscription<Uri?>? _widgetTaps;
   final _app = AppState.instance;
   Timer? _debounce;
-  Draft? _draft;
-  String _draftText = ''; // the text _draft was read from
-  String? _picked; // category the user chose over the suggestion
+  List<Draft> _drafts = [];
+  Answer? _answer; // set when the text is a question, not an entry
+  String _draftText = ''; // the text _drafts were read from
+  Map<int, String> _picks = {}; // entry index -> category the user chose
   bool _saving = false;
 
   @override
@@ -80,12 +81,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _parse(String text) async {
-    final d = await _app.preview(text);
+    final a = await _app.ask(text);
+    final ds = a == null ? await _app.previewAll(text) : <Draft>[];
     if (!mounted || _input.text != text) return; // typed on meanwhile
     setState(() {
-      _draft = d;
+      _answer = a;
+      _drafts = ds;
       _draftText = text;
-      _picked = null;
+      _picks = {};
     });
   }
 
@@ -104,19 +107,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ),
       );
 
+  bool get _ready =>
+      _drafts.isNotEmpty && _drafts.every((d) => (d.amount ?? 0) > 0);
+
   Future<void> _save() async {
     if (_saving) return;
     _saving = true;
-    final text = _input.text.trim();
+    final alerts = <String>[];
     try {
       // Sent before the 300 ms pause ended: read the final text, not an older draft.
       if (_draftText != _input.text) {
         _debounce?.cancel();
         await _parse(_input.text);
       }
-      final d = _draft;
-      if (d == null || d.amount == null || d.amount! <= 0 || !mounted) return;
-      await _app.add(d, text, categoryName: _picked);
+      if (!mounted || !_ready) return;
+      for (var i = 0; i < _drafts.length; i++) {
+        final d = _drafts[i];
+        alerts.addAll(await _app.add(d, d.source, categoryName: _picks[i]));
+      }
     } finally {
       _saving = false;
     }
@@ -124,9 +132,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _focus.unfocus(); // close the keyboard
     _input.clear();
     setState(() {
-      _draft = null;
-      _picked = null;
+      _drafts = [];
+      _answer = null;
+      _picks = {};
     });
+    if (alerts.isNotEmpty) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(alerts.join('\n'))));
+    }
   }
 
   static String _greeting() {
@@ -138,8 +151,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final d = _draft;
-    final canSave = d != null && (d.amount ?? 0) > 0;
+    final canSave = _ready;
     return SafeArea(
       bottom: false,
       child: ListView(
@@ -170,7 +182,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           _hero(),
           const SizedBox(height: 16),
           _entryPill(canSave),
-          if (d != null) _previewCard(d),
+          if (_answer != null) _answerCard(_answer!),
+          for (var i = 0; i < _drafts.length; i++) _previewCard(_drafts[i], i),
           const SizedBox(height: 28),
           Row(children: [
             const Expanded(
@@ -252,7 +265,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               onSubmitted: (_) => _save(),
               textInputAction: TextInputAction.done,
               decoration: const InputDecoration(
-                hintText: 'Type an expense, e.g. dentist 4000',
+                hintText: 'Type "dentist 4000" or ask "how much on food?"',
                 filled: false,
                 isCollapsed: true,
                 contentPadding: EdgeInsets.zero,
@@ -452,8 +465,26 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
-  Widget _previewCard(Draft d) {
-    final cat = _app.categoryByName(_picked ?? d.category);
+  Widget _answerCard(Answer a) => Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: GlassCard(
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(a.headline,
+                style:
+                    const TextStyle(fontSize: 28, fontWeight: FontWeight.w300)),
+            const SizedBox(height: 6),
+            Text(a.detail,
+                style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+            const SizedBox(height: 8),
+            const Text('A question, so nothing is saved.',
+                style: TextStyle(color: AppColors.faint, fontSize: 12)),
+          ]),
+        ),
+      );
+
+  Widget _previewCard(Draft d, int i) {
+    final cat = _app.categoryByName(_picks[i] ?? d.category);
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: GlassCard(
@@ -471,12 +502,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               selected: false,
               onTap: () async {
                 final c = await _pickCategory();
-                if (c != null) setState(() => _picked = c.name);
+                if (c != null) setState(() => _picks[i] = c.name);
               },
             ),
           ]),
           const SizedBox(height: 8),
-          Text(_picked != null ? 'Your choice. I will remember it.' : d.reason,
+          if (_drafts.length > 1)
+            Text(d.description, style: const TextStyle(fontSize: 15)),
+          Text(
+              _picks[i] != null ? 'Your choice. I will remember it.' : d.reason,
               style: const TextStyle(color: AppColors.muted, fontSize: 12)),
         ]),
       ),

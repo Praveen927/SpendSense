@@ -10,6 +10,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../ai/ask.dart';
 import '../ai/classifier.dart';
 import '../ai/embedder.dart';
 import '../ai/model_store.dart';
@@ -19,6 +20,7 @@ import '../data/app_database.dart';
 import '../log.dart';
 import '../models/models.dart';
 import '../utils/formatters.dart';
+import '../widgets/expense_tile.dart' show dateLabel;
 import '../widget_sync.dart';
 
 /// notStarted: the user has not agreed to the one-time download yet.
@@ -31,8 +33,16 @@ class Draft {
   final String description;
   final DateTime date;
   final String reason;
+  final String source; // the part of the typed text this entry came from
   const Draft(
-      this.amount, this.category, this.description, this.date, this.reason);
+      this.amount, this.category, this.description, this.date, this.reason,
+      {this.source = ''});
+}
+
+/// The reply to a typed question.
+class Answer {
+  final String headline, detail;
+  const Answer(this.headline, this.detail);
 }
 
 class AppState extends ChangeNotifier {
@@ -354,15 +364,98 @@ class AppState extends ChangeNotifier {
       }
     }
     log('"$text" => $category | $reason | ${sw.elapsedMilliseconds}ms');
-    return Draft(p.amount, category, _cap(phrase), p.date, reason);
+    return Draft(p.amount, category, _cap(phrase), p.date, reason,
+        source: text);
   }
+
+  /// The category a question word points at ("food", "bill", "fuel"), if any.
+  Category? _categoryForWord(String term) {
+    String stem(String w) => w.endsWith('s') ? w.substring(0, w.length - 1) : w;
+    final words = term.split(' ').map(stem).toSet();
+    for (final c in categories) {
+      final names = c.name
+          .toLowerCase()
+          .split(RegExp(r'[^a-z]+'))
+          .where((w) => w.length >= 3)
+          .map(stem);
+      if (names.any(words.contains)) return c;
+    }
+    return null;
+  }
+
+  /// Answers "how much on food this week?" from the database, or null when
+  /// [text] is an ordinary entry. The numbers are SQL, never the model.
+  Future<Answer?> ask(String text) async {
+    final q = parseQuestion(text, DateTime.now());
+    if (q == null) return null;
+    final cat = q.term == null ? null : _categoryForWord(q.term!);
+    final like = cat == null ? (q.term ?? '') : '';
+    final about = cat?.name ?? (q.term == null ? '' : '"${q.term}"');
+    final scope = about.isEmpty ? q.label : '$about, ${q.label}';
+    if (q.kind == AskKind.topCategory) {
+      final rows = await db.spendByCategory(q.from, q.to);
+      if (rows.isEmpty) return Answer('Nothing yet', 'No spending ${q.label}.');
+      final all = rows.fold(0.0, (a, r) => a + r.total);
+      final top = rows.first;
+      return Answer(categoryById(top.categoryId).name,
+          '${formatInr(top.total)} of ${formatInr(all)} (${(top.total / all * 100).round()}%) ${q.label}');
+    }
+    if (q.kind == AskKind.biggest) {
+      final r = await db.expenses(
+          from: q.from,
+          to: q.to.subtract(const Duration(microseconds: 1)),
+          categoryId: cat?.id,
+          search: like,
+          limit: 1,
+          biggestFirst: true);
+      if (r.isEmpty) return Answer('Nothing found', 'No spending for $scope.');
+      final e = r.first;
+      return Answer(formatInr(e.amount),
+          '${e.description.isEmpty ? e.rawInput : e.description} · ${categoryById(e.categoryId).name} · ${dateLabel(e.date)}');
+    }
+    final s = await db.summary(q.from, q.to, categoryId: cat?.id, search: like);
+    switch (q.kind) {
+      case AskKind.count:
+        return Answer('${s.count}', 'entries for $scope');
+      case AskKind.perDay:
+        final end = q.to.isAfter(DateTime.now()) ? DateTime.now() : q.to;
+        final days = end.difference(q.from).inDays + 1;
+        return Answer('${formatInr(s.total / (days < 1 ? 1 : days))} a day',
+            '${formatInr(s.total)} over $days days, $scope');
+      default:
+        return Answer(
+            formatInr(s.total),
+            s.count == 0
+                ? 'Nothing found for $scope'
+                : '${s.count} entries, $scope');
+    }
+  }
+
+  /// One draft per entry: "dentist 4000, taxi 200" gives two.
+  Future<List<Draft>> previewAll(String text) async => [
+        for (final p in splitEntries(text))
+          if (await preview(p) case final d?) d
+      ];
 
   static String _cap(String s) =>
       s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
   /// Saves the expense. If the user changed the category, remember the phrase.
-  Future<void> add(Draft d, String rawInput, {String? categoryName}) async {
+  /// Returns budget warnings this entry caused (80% or 100% of a limit).
+  Future<List<String>> add(Draft d, String rawInput,
+      {String? categoryName}) async {
     final cat = categoryByName(categoryName ?? d.category);
+    final now = DateTime.now();
+    final alerts = <String>[];
+    if (d.amount != null &&
+        d.date.year == now.year &&
+        d.date.month == now.month) {
+      alerts.addAll([
+        budgetAlert('This month', monthTotal, d.amount!, budgets[0]),
+        budgetAlert(
+            cat.name, monthByCategory[cat.id] ?? 0, d.amount!, budgets[cat.id]),
+      ].whereType<String>());
+    }
     await db.insertExpense(Expense(
       amount: d.amount ?? 0,
       categoryId: cat.id,
@@ -375,6 +468,7 @@ class AppState extends ChangeNotifier {
       await _learn(d.description, cat);
     }
     await refresh();
+    return alerts;
   }
 
   /// Saves an edited expense. A changed category teaches the classifier.

@@ -59,8 +59,18 @@ void main() {
   });
 
   test('splitPhrases cleans, lower-cases and removes duplicates', () {
-    expect(splitPhrases(' Zerodha, groww\nMutual  Fund; zerodha ,, '), ['zerodha', 'groww', 'mutual fund']);
+    expect(splitPhrases(' Zerodha, groww\nMutual  Fund; zerodha ,, '),
+        ['zerodha', 'groww', 'mutual fund']);
     expect(splitPhrases('   '), isEmpty);
     expect(splitPhrases('x' * 41), isEmpty); // too long to be a phrase
+  });
+
+  test('splits several entries only when each has words and an amount', () {
+    expect(splitEntries('dentist 4000, taxi 200 and lunch 150'),
+        ['dentist 4000', 'taxi 200', 'lunch 150']);
+    expect(splitEntries('tea and biscuits 50'), ['tea and biscuits 50']);
+    expect(splitEntries('rent 1,000, bus 20'), ['rent 1,000', 'bus 20']);
+    expect(splitEntries('bought 2 and 3 shirts 500'),
+        ['bought 2 and 3 shirts 500']);
   });
 }

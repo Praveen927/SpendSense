@@ -36,7 +36,9 @@ DateTime parseDate(String lower, DateTime now) {
   if (lower.contains('day before yesterday')) {
     return today.subtract(const Duration(days: 2));
   }
-  if (lower.contains('yesterday')) return today.subtract(const Duration(days: 1));
+  if (lower.contains('yesterday')) {
+    return today.subtract(const Duration(days: 1));
+  }
   if (lower.contains('tomorrow')) return today.add(const Duration(days: 1));
   return today;
 }
@@ -77,4 +79,21 @@ List<String> splitPhrases(String input) {
     if (p.isNotEmpty && p.length <= 40) seen.add(p);
   }
   return seen.toList();
+}
+
+/// "dentist 4000, taxi 200 and lunch 150" -> three entries. Splits only when every
+/// part has its own amount and words, so "tea and biscuits 50" stays one entry
+/// and "1,000" keeps its comma.
+List<String> splitEntries(String input) {
+  final parts = [
+    for (final s in input.split(
+        RegExp(r'\n|;|&|\band\b|(?<!\d),|,(?!\d)', caseSensitive: false)))
+      if (s.trim().isNotEmpty) s.trim()
+  ];
+  final each = parts.length > 1 &&
+      parts.every((p) {
+        final t = parseText(p);
+        return t.amount != null && t.description.isNotEmpty;
+      });
+  return each ? parts : [input.trim()];
 }
