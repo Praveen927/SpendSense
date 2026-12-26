@@ -15,14 +15,18 @@ flutter analyze
 
 `AppState.preview(text)` in `lib/state/app_state.dart`:
 1. `lib/ai/text.dart`: strip UPI/gpay/txn tokens, extract amount, date, description.
-2. `lib/ai/symspell.dart`: spell-correct to a preview string (`assets/dictionary.json` + words from the examples). Raw input is stored untouched.
-3. `lib/ai/classifier.dart`: embed the description with MiniLM-L6 (`embedder.dart`, ONNX Runtime via `flutter_onnxruntime`) and take the category of the nearest example phrase. Similarity below 0.45 means `Others`.
+2. `lib/ai/symspell.dart`: spell-correct (`assets/dictionary.json` + words from the examples) only as a second opinion for the classifier. The user's own words are saved and shown, never replaced. Words under 8 letters allow 1 edit, so "snooker" cannot become "scooter".
+3. `lib/ai/classifier.dart`: `classifyEither(original, corrected)` keeps the typed word unless the corrected one is clearly closer (+0.1) or the original matches nothing. Embed the description with MiniLM-L6 (`embedder.dart`, ONNX Runtime via `flutter_onnxruntime`) and take the category of the nearest example phrase. Similarity below 0.45 means `Others`.
 
-There is no training. Categories are defined by example phrases in `assets/examples.json`. A one-tap category fix stores the phrase in the `examples` table and adds it to the classifier, so it learns the user's wording.
+There is no training. Categories are defined by example phrases in `assets/examples.json`. A category fix (in the preview or in the edit sheet) stores the phrase in the `examples` table and adds it to the classifier, so it learns the user's wording.
+
+## UI
+
+Glassmorphism: `lib/theme.dart` (palette, themes), `lib/widgets/glass.dart` (`AppBackground` via `MaterialApp.builder`, `GlassCard`, `GradientButton`, `IconTile`, `GlassNavBar`). `lib/screens/root_shell.dart` holds the Home and Dashboard tabs. Tapping an expense opens `edit_expense_sheet.dart` (words, amount, category; `AppState.update`). Long lists use `GlassCard(blur: false)` for speed. `AppState.dataVersion` tells the Dashboard tab to reload.
 
 ## Dashboard
 
-`lib/screens/dashboard_screen.dart` (opened from the chart icon on the home screen): a period filter (`lib/dashboard/period.dart`) and a multi-select category filter drive a donut chart by category and a bar chart by day (by month for "This year"), built with `fl_chart`. All sums come from SQL (`AppDatabase.spendByCategory` / `spendByBucket`); the screen only draws them. Touch a donut slice or a bar for its amount.
+`lib/screens/dashboard_screen.dart` (second tab): a period filter (`lib/dashboard/period.dart`) and a multi-select category filter drive a donut chart by category and a bar chart by day (by month for "This year"), built with `fl_chart`. All sums come from SQL (`AppDatabase.spendByCategory` / `spendByBucket`); the screen only draws them. Touch a donut slice or a bar for its amount.
 
 ## Reminder and widget
 

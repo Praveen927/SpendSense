@@ -54,9 +54,13 @@ class AppDatabase {
   Future<int> insertExpense(Expense e) async =>
       (await db).insert('transactions', e.toMap());
 
-  Future<void> setExpenseCategory(int id, int categoryId) async =>
-      (await db).update('transactions', {'category_id': categoryId},
-          where: 'id = ?', whereArgs: [id]);
+  Future<void> updateExpense(int id,
+          {required double amount, required int categoryId, required String description}) async =>
+      (await db).update(
+          'transactions',
+          {'amount': amount, 'category_id': categoryId, 'description': description},
+          where: 'id = ?',
+          whereArgs: [id]);
 
   Future<void> deleteExpense(int id) async =>
       (await db).delete('transactions', where: 'id = ?', whereArgs: [id]);

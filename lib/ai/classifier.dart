@@ -35,6 +35,20 @@ class Classifier {
     _bank.add((p, category, vec));
   }
 
+  /// Classifies the user's [original] words, using the spell-[corrected]
+  /// version only when the original is not recognised or the correction is
+  /// clearly closer (a real word like "snooker" stays as typed).
+  Future<Prediction> classifyEither(String original, String corrected,
+      {double margin = 0.1}) async {
+    final a = await classify(original);
+    if (corrected.trim().toLowerCase() == original.trim().toLowerCase()) return a;
+    final b = await classify(corrected);
+    final useCorrected = a.similarity < threshold
+        ? b.similarity > a.similarity
+        : b.similarity >= a.similarity + margin;
+    return useCorrected ? b : a;
+  }
+
   Future<Prediction> classify(String text) async {
     final t = text.trim().toLowerCase();
     if (t.isEmpty || _bank.isEmpty) return Prediction(fallback, 0, null);

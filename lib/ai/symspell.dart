@@ -1,6 +1,6 @@
 /// Small SymSpell: delete-based spelling correction over a trimmed
-/// frequency dictionary. Used only to build a clean preview string; the
-/// user's raw input is never changed.
+/// frequency dictionary. Used only to help the classifier find the intended
+/// word; the user's own words are never replaced in what gets saved.
 class SymSpell {
   SymSpell(Map<String, int> words,
       {this.maxEdit = 2, Set<String> protectedWords = const {}})
@@ -66,11 +66,12 @@ class SymSpell {
   }
 
   /// Best dictionary word for [term], or null. Short words allow fewer edits
-  /// so "bus" does not become "bug".
+  /// so "bus" does not become "bug" and "snooker" does not become "scooter"
+  /// (two edits are allowed only from 8 letters).
   String? lookup(String term) {
     final t = term.toLowerCase();
     if (_freq.containsKey(t)) return t;
-    final limit = t.length < 4 ? 0 : (t.length < 6 ? 1 : maxEdit);
+    final limit = t.length < 4 ? 0 : (t.length < 8 ? 1 : maxEdit);
     if (limit == 0) return null;
     String? best;
     var bestDist = limit + 1;

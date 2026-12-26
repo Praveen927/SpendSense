@@ -1,3 +1,4 @@
+import '../models/models.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -43,3 +44,15 @@ String formatCompact(double v) {
   if (v >= 1e3) return f(v / 1e3, 'k');
   return v.round().toString();
 }
+
+/// One bright colour per category, picked to match the app palette.
+const _categoryShades = [
+  Color(0xFFFEA86B), // Food: orange
+  Color(0xFF5CC9FB), // Travel: sky blue
+  Color(0xFFF473B7), // Shopping: pink
+  Color(0xFFF7CC64), // Bills: yellow
+  Color(0xFFA98BFA), // Entertainment: violet
+  Color(0xFF32D6B9), // Health: teal
+  Color(0xFFA5B4CD), // Others: grey-blue
+];
+Color categoryColor(Category c) => _categoryShades[(c.id - 1) % _categoryShades.length];

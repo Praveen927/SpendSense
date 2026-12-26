@@ -53,6 +53,14 @@ void main() {
     expect((await c.classify('petrol')).category, 'Others');
   });
 
+  test('keeps the typed word unless the corrected one is clearly closer', () async {
+    final c = await make();
+    // typo: original matches nothing, corrected matches "petrol"
+    expect((await c.classifyEither('petrl', 'petrol')).category, 'Travel & Fuel');
+    // known word: original already matches, so the correction is ignored
+    expect((await c.classifyEither('doctor fees', 'petrol')).category, 'Health & Medical');
+  });
+
   test('WordPiece splits unknown words into pieces and adds CLS/SEP', () {
     final tok = WordPiece(['[PAD]', '[UNK]', '[CLS]', '[SEP]', 'tooth', 'remov', '##al']);
     expect(tok.encode('Tooth removal'), [2, 4, 5, 6, 3]);

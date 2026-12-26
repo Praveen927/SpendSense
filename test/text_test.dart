@@ -21,7 +21,8 @@ void main() {
       expect(parseText('Spent ₹1,200 on petrol').amount, 1200);
       expect(parseText('rent 12k').amount, 12000);
       final now = DateTime(2026, 12, 24);
-      expect(parseText('lunch 100 yesterday', now: now).date, DateTime(2026, 12, 23));
+      expect(parseText('lunch 100 yesterday', now: now).date,
+          DateTime(2026, 12, 23));
       expect(parseText('lunch 100', now: now).date, DateTime(2026, 12, 24));
     });
 
@@ -33,7 +34,9 @@ void main() {
 
   group('spell correction', () {
     final dict = <String, int>{
-      for (final e in jsonDecode(File('assets/dictionary.json').readAsStringSync()).entries)
+      for (final e
+          in jsonDecode(File('assets/dictionary.json').readAsStringSync())
+              .entries)
         e.key as String: e.value as int,
       'swiggy': 800,
     };
@@ -43,6 +46,10 @@ void main() {
       expect(spell.correct('swigy 250'), 'swiggy 250');
       expect(spell.correct('resturant dinnr 400'), 'restaurant dinner 400');
       expect(spell.correct('medcine 200'), 'medicine 200');
+    });
+
+    test('does not turn a real word into a different one', () {
+      expect(spell.correct('snooker 300'), 'snooker 300');
     });
 
     test('leaves protected words, short words and numbers alone', () {

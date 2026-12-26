@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -6,6 +8,7 @@ import '../dashboard/period.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../utils/formatters.dart';
+import '../widgets/glass.dart';
 
 /// Spending charts with a period filter and a multi-select category filter.
 /// Everything is summed in SQL; this screen only draws and filters.
@@ -25,15 +28,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<({int categoryId, double total, int count})> _byCategory = [];
   Map<String, double> _byBucket = {};
   bool _loaded = false;
+  int _seenVersion = -1;
 
   @override
   void initState() {
     super.initState();
+    _app.addListener(_onApp);
     _load();
+  }
+
+  @override
+  void dispose() {
+    _app.removeListener(_onApp);
+    super.dispose();
+  }
+
+  // This tab stays alive next to Home, so reload when an entry is added/edited/deleted.
+  void _onApp() {
+    if (_app.dataVersion != _seenVersion) _load();
   }
 
   Future<void> _load() async {
     final id = ++_loadId;
+    _seenVersion = _app.dataVersion;
     final now = DateTime.now();
     final (from, to) = _period.range(now);
     final ids = _cats.isEmpty ? null : {..._cats};
@@ -54,18 +71,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Dashboard')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+    return SafeArea(
+      bottom: false,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
         children: [
+          Text('Dashboard', style: Theme.of(context).textTheme.headlineMedium),
+          const SizedBox(height: 16),
           _periodFilter(),
           const SizedBox(height: 8),
           _categoryFilter(),
           const SizedBox(height: 16),
           if (!_loaded)
             const Padding(
-                padding: EdgeInsets.all(48), child: Center(child: CircularProgressIndicator()))
+                padding: EdgeInsets.all(48),
+                child: Center(child: CircularProgressIndicator()))
           else if (_count == 0)
             const Padding(
               padding: EdgeInsets.all(48),
@@ -75,13 +95,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
             )
           else ...[
             _summary(),
-            const SizedBox(height: 20),
-            _section('By category'),
-            _donut(),
-            _legend(),
-            const SizedBox(height: 20),
-            _section(_period.monthly ? 'Spending by month' : 'Spending by day'),
-            _bars(),
+            const SizedBox(height: 16),
+            GlassCard(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _section('By category'),
+                    _donut(),
+                    const SizedBox(height: 8),
+                    _legend(),
+                  ]),
+            ),
+            const SizedBox(height: 16),
+            GlassCard(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _section(_period.monthly
+                        ? 'Spending by month'
+                        : 'Spending by day'),
+                    _bars(),
+                  ]),
+            ),
           ],
         ],
       ),
@@ -89,7 +124,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _section(String t) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.only(bottom: 12),
         child: Text(t, style: Theme.of(context).textTheme.titleMedium),
       );
 
@@ -131,7 +166,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: FilterChip(
-                avatar: Icon(iconForCategoryKey(c.icon), size: 16, color: colorFromHex(c.colorHex)),
+                avatar: Icon(iconForCategoryKey(c.icon),
+                    size: 16, color: categoryColor(c)),
                 label: Text(c.name),
                 selected: _cats.contains(c.id),
                 onSelected: (on) {
@@ -147,23 +183,31 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget _summary() {
     final perDay = _total / _period.elapsedDays(DateTime.now());
-    Widget tile(String label, String value) => Expanded(
-          child: Card(
-            margin: const EdgeInsets.only(right: 8),
-            child: Padding(
+    Widget tile(String label, String value, {bool last = false}) => Expanded(
+          child: Padding(
+            padding: EdgeInsets.only(right: last ? 0 : 8),
+            child: GlassCard(
+              radius: 20,
               padding: const EdgeInsets.all(12),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(label, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
-                const SizedBox(height: 4),
-                Text(value, style: Theme.of(context).textTheme.titleMedium),
-              ]),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label,
+                        style: const TextStyle(
+                            color: AppColors.muted, fontSize: 12)),
+                    const SizedBox(height: 4),
+                    FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(value,
+                            style: Theme.of(context).textTheme.titleMedium)),
+                  ]),
             ),
           ),
         );
     return Row(children: [
       tile('Total', formatInr(_total)),
       tile('Entries', '$_count'),
-      tile('Per day', formatInr(perDay)),
+      tile('Per day', formatInr(perDay), last: true),
     ]);
   }
 
@@ -176,22 +220,38 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return SizedBox(
       height: 220,
       child: Stack(alignment: Alignment.center, children: [
+        // Soft drop shadow under the ring.
+        Transform.translate(
+          offset: const Offset(0, 9),
+          child: ImageFiltered(
+            imageFilter: ImageFilter.blur(sigmaX: 7, sigmaY: 7),
+            child: Opacity(
+              opacity: 0.55,
+              child: IgnorePointer(
+                child: PieChart(PieChartData(
+                  sectionsSpace: 2,
+                  centerSpaceRadius: 62,
+                  sections: [
+                    for (var i = 0; i < _byCategory.length; i++)
+                      _slice(i, i == t, shadow: true),
+                  ],
+                )),
+              ),
+            ),
+          ),
+        ),
         PieChart(PieChartData(
           sectionsSpace: 2,
           centerSpaceRadius: 62,
           pieTouchData: PieTouchData(touchCallback: (event, response) {
             final i = response?.touchedSection?.touchedSectionIndex;
             setState(() => _touchedSlice =
-                event.isInterestedForInteractions && i != null && i >= 0 ? i : null);
+                event.isInterestedForInteractions && i != null && i >= 0
+                    ? i
+                    : null);
           }),
           sections: [
-            for (var i = 0; i < _byCategory.length; i++)
-              PieChartSectionData(
-                value: _byCategory[i].total,
-                color: colorFromHex(_app.categoryById(_byCategory[i].categoryId).colorHex),
-                radius: i == t ? 52 : 42,
-                showTitle: false,
-              ),
+            for (var i = 0; i < _byCategory.length; i++) _slice(i, i == t),
           ],
         )),
         Column(mainAxisSize: MainAxisSize.min, children: [
@@ -207,6 +267,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  static Color _shade(Color c, double dl) {
+    final h = HSLColor.fromColor(c);
+    return h.withLightness((h.lightness + dl).clamp(0.0, 1.0)).toColor();
+  }
+
+  // Lit from the top left: light edge, darker far edge, so slices look raised.
+  PieChartSectionData _slice(int i, bool on, {bool shadow = false}) {
+    final c = categoryColor(_app.categoryById(_byCategory[i].categoryId));
+    return PieChartSectionData(
+      value: _byCategory[i].total,
+      color: shadow ? Colors.black : null,
+      gradient: shadow
+          ? null
+          : LinearGradient(
+              colors: [_shade(c, 0.12), _shade(c, -0.14)],
+            ),
+      radius: on ? 52 : 42,
+      showTitle: false,
+    );
+  }
+
   Widget _legend() => Column(children: [
         for (var i = 0; i < _byCategory.length; i++)
           Builder(builder: (_) {
@@ -214,12 +295,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
             final c = _app.categoryById(s.categoryId);
             return ListTile(
               dense: true,
+              contentPadding: EdgeInsets.zero,
               selected: i == _touchedSlice,
-              leading: Icon(iconForCategoryKey(c.icon), color: colorFromHex(c.colorHex)),
+              selectedColor: AppColors.text,
+              leading: IconTile(
+                  icon: iconForCategoryKey(c.icon),
+                  color: categoryColor(c),
+                  size: 38),
               title: Text(c.name),
-              subtitle: Text('${s.count} ${s.count == 1 ? 'entry' : 'entries'}'),
-              trailing: Text(formatInr(s.total)),
-              onTap: () => setState(() => _touchedSlice = _touchedSlice == i ? null : i),
+              subtitle:
+                  Text('${s.count} ${s.count == 1 ? 'entry' : 'entries'}'),
+              trailing: Text(formatInr(s.total),
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+              onTap: () =>
+                  setState(() => _touchedSlice = _touchedSlice == i ? null : i),
             );
           }),
       ]);
@@ -230,12 +319,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final now = DateTime.now();
     final monthly = _period.monthly;
     final buckets = _period.buckets(now);
-    final values = [for (final b in buckets) _byBucket[bucketKey(b, monthly: monthly)] ?? 0.0];
+    final values = [
+      for (final b in buckets) _byBucket[bucketKey(b, monthly: monthly)] ?? 0.0
+    ];
     final maxV = values.fold<double>(0, (a, b) => b > a ? b : a);
     final step = (buckets.length / 7).ceil(); // keep the x labels readable
     final tipFormat = DateFormat(monthly ? 'MMM yyyy' : 'd MMM');
     final labelFormat = DateFormat(monthly ? 'MMM' : 'd');
-    final barWidth = monthly ? 14.0 : (buckets.length <= 10 ? 14.0 : 6.0);
+    final barWidth = monthly ? 18.0 : (buckets.length <= 10 ? 18.0 : 8.0);
 
     return SizedBox(
       height: 220,
@@ -243,7 +334,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         maxY: maxV * 1.2,
         alignment: BarChartAlignment.spaceAround,
         borderData: FlBorderData(show: false),
-        gridData: const FlGridData(drawVerticalLine: false),
+        gridData: FlGridData(
+            drawVerticalLine: false,
+            getDrawingHorizontalLine: (_) =>
+                FlLine(color: AppColors.glass(0.1), strokeWidth: 1)),
         titlesData: FlTitlesData(
           topTitles: const AxisTitles(),
           rightTitles: const AxisTitles(),
@@ -254,7 +348,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
               getTitlesWidget: (v, meta) => v == meta.max
                   ? const SizedBox.shrink()
                   : Text(formatCompact(v),
-                      style: const TextStyle(color: AppColors.faint, fontSize: 10)),
+                      style: const TextStyle(
+                          color: AppColors.faint, fontSize: 10)),
             ),
           ),
           bottomTitles: AxisTitles(
@@ -263,11 +358,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
               reservedSize: 24,
               getTitlesWidget: (v, meta) {
                 final i = v.toInt();
-                if (i % step != 0 || i >= buckets.length) return const SizedBox.shrink();
+                if (i % step != 0 || i >= buckets.length) {
+                  return const SizedBox.shrink();
+                }
                 return Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(labelFormat.format(buckets[i]),
-                      style: const TextStyle(color: AppColors.faint, fontSize: 10)),
+                      style: const TextStyle(
+                          color: AppColors.faint, fontSize: 10)),
                 );
               },
             ),
@@ -275,8 +373,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
         barTouchData: BarTouchData(
           touchTooltipData: BarTouchTooltipData(
-            getTooltipColor: (_) => AppColors.cardAlt,
-            getTooltipItem: (group, groupIndex, rod, rodIndex) => BarTooltipItem(
+            getTooltipColor: (_) => AppColors.sheet,
+            getTooltipItem: (group, groupIndex, rod, rodIndex) =>
+                BarTooltipItem(
               '${tipFormat.format(buckets[groupIndex])}\n${formatInr(rod.toY)}',
               const TextStyle(color: AppColors.text, fontSize: 12),
             ),
@@ -288,8 +387,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
               BarChartRodData(
                 toY: values[i],
                 width: barWidth,
-                color: AppColors.emerald,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
+                // Glass tube: clear at the base, bright at the top, light rim, faint track behind.
+                gradient: LinearGradient(
+                    begin: Alignment.bottomCenter,
+                    end: Alignment.topCenter,
+                    colors: [
+                      AppColors.blue.withValues(alpha: 0.55),
+                      AppColors.cyan
+                    ]),
+                borderSide: BorderSide(
+                    color: Colors.white.withValues(alpha: 0.4), width: 1),
+                borderRadius: BorderRadius.circular(barWidth / 2),
+                backDrawRodData: BackgroundBarChartRodData(
+                    show: true, toY: maxV * 1.2, color: AppColors.glass(0.09)),
               ),
             ]),
         ],

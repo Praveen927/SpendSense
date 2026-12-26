@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:home_widget/home_widget.dart';
 
 import '../models/models.dart';
-import 'dashboard_screen.dart';
+import '../widgets/glass.dart';
+import 'edit_expense_sheet.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../utils/formatters.dart';
@@ -32,10 +33,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     // Opened from the home-screen widget: go straight to typing a new entry.
     HomeWidget.initiallyLaunchedFromHomeWidget().then((uri) {
-      if (uri != null && mounted) _focus.requestFocus();
+      if (uri != null && mounted) _focusSoon();
     });
-    _widgetTaps = HomeWidget.widgetClicked.listen((_) => _focus.requestFocus());
+    _widgetTaps = HomeWidget.widgetClicked.listen((_) => _focusSoon());
   }
+
+  // After the frame, so the shell has already switched to this tab.
+  void _focusSoon() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focus.requestFocus();
+      });
 
   @override
   void dispose() {
@@ -84,7 +90,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           child: ListView(shrinkWrap: true, children: [
             for (final c in _app.categories)
               ListTile(
-                leading: Icon(iconForCategoryKey(c.icon), color: colorFromHex(c.colorHex)),
+                leading: Icon(iconForCategoryKey(c.icon), color: categoryColor(c)),
                 title: Text(c.name),
                 onTap: () => Navigator.pop(context, c),
               ),
@@ -114,32 +120,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final d = _draft;
     final canSave = d != null && (d.amount ?? 0) > 0;
-    return Scaffold(
-      appBar: AppBar(title: const Text('SpendSense'), actions: [
-        IconButton(
-          tooltip: 'Dashboard',
-          icon: const Icon(Icons.bar_chart_rounded),
-          onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const DashboardScreen())),
-        ),
-      ]),
-      body: Column(children: [
-        _modelBanner(),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-          child: Row(children: [
-            const Text('Today  ', style: TextStyle(color: AppColors.muted)),
-            Text(formatInr(_app.dayTotal),
-                style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(width: 20),
-            const Text('This month  ', style: TextStyle(color: AppColors.muted)),
-            Text(formatInr(_app.monthTotal),
-                style: Theme.of(context).textTheme.titleMedium),
-          ]),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(children: [
+    return SafeArea(
+      bottom: false,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
+        children: [
+          Text('SpendSense', style: Theme.of(context).textTheme.headlineMedium),
+          const SizedBox(height: 16),
+          _modelBanner(),
+          _totals(),
+          const SizedBox(height: 16),
+          Row(children: [
             Expanded(
               child: TextField(
                 controller: _input,
@@ -150,60 +141,88 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 decoration: const InputDecoration(hintText: 'e.g. dentist 4000'),
               ),
             ),
-            const SizedBox(width: 8),
-            FilledButton(onPressed: canSave ? _save : null, child: const Text('Add')),
+            const SizedBox(width: 10),
+            GradientButton(label: 'Add', onPressed: canSave ? _save : null),
           ]),
-        ),
-        if (d != null) _previewCard(d),
-        const Divider(height: 24),
-        Expanded(child: _list()),
+          if (d != null) _previewCard(d),
+          const SizedBox(height: 24),
+          Text('Recent', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          ..._list(),
+        ],
+      ),
+    );
+  }
+
+  Widget _totals() {
+    Widget col(String label, double v, {bool gradient = false}) {
+      final style = Theme.of(context).textTheme.headlineMedium!.copyWith(fontSize: 26);
+      final text = Text(formatInr(v), style: style);
+      return Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: const TextStyle(color: AppColors.muted)),
+          const SizedBox(height: 4),
+          gradient
+              ? ShaderMask(
+                  shaderCallback: (r) => AppColors.accent.createShader(r),
+                  blendMode: BlendMode.srcIn,
+                  child: text)
+              : text,
+        ]),
+      );
+    }
+
+    return GlassCard(
+      padding: const EdgeInsets.all(20),
+      child: Row(children: [
+        col('Today', _app.dayTotal),
+        col('This month', _app.monthTotal, gradient: true),
       ]),
     );
   }
 
   Widget _modelBanner() {
+    Widget wrap(Widget child) => Padding(
+        padding: const EdgeInsets.only(bottom: 16), child: GlassCard(padding: const EdgeInsets.all(14), child: child));
     switch (_app.status) {
       case ModelStatus.ready:
         return const SizedBox.shrink();
       case ModelStatus.failed:
-        return ListTile(
-          leading: const Icon(Icons.cloud_off, color: AppColors.amber),
-          title: const Text('Offline model not ready'),
-          subtitle: Text('${_app.error}', maxLines: 2, overflow: TextOverflow.ellipsis),
-          trailing: TextButton(onPressed: _app.startModel, child: const Text('Retry')),
-        );
+        return wrap(Row(children: [
+          const Icon(Icons.cloud_off, color: AppColors.amber),
+          const SizedBox(width: 12),
+          Expanded(
+              child: Text('Offline model not ready\n${_app.error}',
+                  maxLines: 3, overflow: TextOverflow.ellipsis)),
+          TextButton(onPressed: _app.startModel, child: const Text('Retry')),
+        ]));
       case ModelStatus.downloading:
       case ModelStatus.loading:
         final dl = _app.status == ModelStatus.downloading;
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(dl
-                ? 'Downloading the offline model (about 23 MB, one time)…'
-                : 'Getting the model ready…'),
-            const SizedBox(height: 6),
-            LinearProgressIndicator(value: _app.progress == 0 ? null : _app.progress),
-          ]),
-        );
+        return wrap(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(dl
+              ? 'Downloading the offline model (about 23 MB, one time)…'
+              : 'Getting the model ready…'),
+          const SizedBox(height: 8),
+          LinearProgressIndicator(
+              value: _app.progress == 0 ? null : _app.progress, borderRadius: BorderRadius.circular(4)),
+        ]));
     }
   }
 
   Widget _previewCard(Draft d) {
-    final catName = _picked ?? d.category;
-    final cat = _app.categoryByName(catName);
-    final readAs = d.preview.toLowerCase() != _input.text.trim().toLowerCase();
-    return Card(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
+    final cat = _app.categoryByName(_picked ?? d.category);
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: GlassCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(
               child: Text(d.amount == null ? 'Add an amount' : formatInr(d.amount!),
-                  style: Theme.of(context).textTheme.titleMedium),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 20)),
             ),
             ActionChip(
-              avatar: Icon(iconForCategoryKey(cat.icon), size: 16, color: colorFromHex(cat.colorHex)),
+              avatar: Icon(iconForCategoryKey(cat.icon), size: 16, color: categoryColor(cat)),
               label: Text(cat.name),
               onPressed: () async {
                 final c = await _pickCategory();
@@ -212,50 +231,65 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ),
           ]),
           const SizedBox(height: 6),
-          if (readAs)
-            Text('Read as "${d.preview}"',
-                style: const TextStyle(color: AppColors.muted, fontSize: 12)),
           Text(_picked != null ? 'Your choice. I will remember it.' : d.reason,
-              style: const TextStyle(color: AppColors.faint, fontSize: 12)),
+              style: const TextStyle(color: AppColors.muted, fontSize: 12)),
         ]),
       ),
     );
   }
 
-  Widget _list() {
+  List<Widget> _list() {
     if (_app.expenses.isEmpty) {
-      return const Center(
-          child: Text('No expenses yet', style: TextStyle(color: AppColors.muted)));
+      return const [
+        Padding(
+            padding: EdgeInsets.all(32),
+            child: Center(child: Text('No expenses yet', style: TextStyle(color: AppColors.muted))))
+      ];
     }
-    return ListView.builder(
-      itemCount: _app.expenses.length,
-      itemBuilder: (_, i) {
-        final e = _app.expenses[i];
-        final c = _app.categoryById(e.categoryId);
-        return Dismissible(
-          key: ValueKey(e.id),
-          background: Container(color: AppColors.red),
-          onDismissed: (_) {
-            _app.delete(e);
-            ScaffoldMessenger.of(context)
-              ..clearSnackBars()
-              ..showSnackBar(SnackBar(
-                content: Text('Deleted ${formatInr(e.amount)}'),
-                action: SnackBarAction(label: 'Undo', onPressed: () => unawaited(_app.restore(e))),
-              ));
-          },
-          child: ListTile(
-            leading: Icon(iconForCategoryKey(c.icon), color: colorFromHex(c.colorHex)),
-            title: Text(e.description.isEmpty ? e.rawInput : e.description),
-            subtitle: Text('${c.name} • ${e.date.day}/${e.date.month}/${e.date.year}'),
-            trailing: Text(formatInr(e.amount)),
-            onTap: () async {
-              final picked = await _pickCategory();
-              if (picked != null && picked.id != c.id) await _app.changeCategory(e, picked);
+    return [
+      for (final e in _app.expenses)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Dismissible(
+            key: ValueKey(e.id),
+            background: Container(
+                decoration: BoxDecoration(color: AppColors.red, borderRadius: BorderRadius.circular(20))),
+            onDismissed: (_) {
+              unawaited(_app.delete(e));
+              ScaffoldMessenger.of(context)
+                ..clearSnackBars()
+                ..showSnackBar(SnackBar(
+                  content: Text('Deleted ${formatInr(e.amount)}'),
+                  action: SnackBarAction(label: 'Undo', onPressed: () => unawaited(_app.restore(e))),
+                ));
             },
+            child: _row(e),
           ),
-        );
-      },
+        ),
+    ];
+  }
+
+  Widget _row(Expense e) {
+    final c = _app.categoryById(e.categoryId);
+    return GlassCard(
+      blur: false, // long list: a plain translucent fill is much cheaper
+      radius: 20,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      onTap: () => showEditExpense(context, e),
+      child: Row(children: [
+        IconTile(icon: iconForCategoryKey(c.icon), color: categoryColor(c)),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(e.description.isEmpty ? e.rawInput : e.description,
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 2),
+            Text('${c.name} • ${e.date.day}/${e.date.month}/${e.date.year}',
+                style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+          ]),
+        ),
+        Text(formatInr(e.amount), style: const TextStyle(fontWeight: FontWeight.w700)),
+      ]),
     );
   }
 }

@@ -35,12 +35,14 @@ void main() {
     expect(await db.monthTotal(DateTime(2031, 5)), 0);
   });
 
-  test('changing a category and deleting an expense', () async {
+  test('editing amount, description and category, then deleting', () async {
     final id = await db.insertExpense(Expense(
         amount: 50, categoryId: cat['Others']!, description: 'x', rawInput: 'x', date: DateTime(2032, 1, 1)));
-    await db.setExpenseCategory(id, cat['Health & Medical']!);
+    await db.updateExpense(id, amount: 75.5, categoryId: cat['Health & Medical']!, description: 'dentist');
     var list = await db.expenses(from: DateTime(2032), to: DateTime(2033));
     expect(list.single.categoryId, cat['Health & Medical']);
+    expect(list.single.amount, 75.5);
+    expect(list.single.description, 'dentist');
     await db.deleteExpense(id);
     list = await db.expenses(from: DateTime(2032), to: DateTime(2033));
     expect(list, isEmpty);

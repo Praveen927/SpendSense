@@ -22,11 +22,9 @@ class Draft {
   final double? amount;
   final String category;
   final String description;
-  final String preview; // spell-corrected text
   final DateTime date;
   final String reason;
-  const Draft(this.amount, this.category, this.description, this.preview,
-      this.date, this.reason);
+  const Draft(this.amount, this.category, this.description, this.date, this.reason);
 }
 
 class AppState extends ChangeNotifier {
@@ -44,6 +42,7 @@ class AppState extends ChangeNotifier {
   List<Expense> expenses = [];
   double monthTotal = 0;
   double dayTotal = 0;
+  int dataVersion = 0; // bumped on every data change; screens that cache SQL results reload on it
 
   bool _starting = false;
   SymSpell? _spell;
@@ -82,6 +81,7 @@ class AppState extends ChangeNotifier {
     expenses = await db.expenses(limit: 200);
     monthTotal = await db.monthTotal(DateTime.now());
     dayTotal = await db.dayTotal(DateTime.now());
+    dataVersion++;
     notifyListeners();
     try {
       await WidgetSync.update(dayTotal, monthTotal);
@@ -153,16 +153,17 @@ class AppState extends ChangeNotifier {
     final sw = Stopwatch()..start();
     final p = parseText(text);
     if (p.cleaned.isEmpty) return null;
-    final corrected = _spell?.correct(p.cleaned) ?? p.cleaned;
-    final desc = ParsedText(corrected, null, p.date).description;
-    final phrase = desc.isEmpty ? corrected : desc;
+    // The user's own words are what gets saved; the spell-corrected text is
+    // only a second opinion for the classifier.
+    final phrase = p.description.isEmpty ? p.cleaned : p.description;
+    final corrected = _spell?.correct(phrase) ?? phrase;
 
     var category = 'Others';
     var reason = 'The model is still getting ready, so Others for now.';
     final c = _classifier;
     if (c != null) {
       try {
-        final r = await c.classify(phrase);
+        final r = await c.classifyEither(phrase, corrected);
         category = r.category;
         reason = r.matched == null
             ? 'Nothing to compare with, so Others.'
@@ -175,7 +176,7 @@ class AppState extends ChangeNotifier {
       }
     }
     log('"$text" => $category | $reason | ${sw.elapsedMilliseconds}ms');
-    return Draft(p.amount, category, _cap(phrase), corrected, p.date, reason);
+    return Draft(p.amount, category, _cap(phrase), p.date, reason);
   }
 
   static String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
@@ -196,9 +197,10 @@ class AppState extends ChangeNotifier {
     await refresh();
   }
 
-  Future<void> changeCategory(Expense e, Category c) async {
-    await db.setExpenseCategory(e.id!, c.id);
-    await _learn(e.description, c);
+  /// Saves an edited expense. A changed category teaches the classifier.
+  Future<void> update(Expense old, {required double amount, required Category category, required String description}) async {
+    await db.updateExpense(old.id!, amount: amount, categoryId: category.id, description: description);
+    if (category.id != old.categoryId) await _learn(description, category);
     await refresh();
   }
 
