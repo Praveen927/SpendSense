@@ -90,7 +90,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           child: ListView(shrinkWrap: true, children: [
             for (final c in _app.categories)
               ListTile(
-                leading: Icon(iconForCategoryKey(c.icon), color: categoryColor(c)),
+                leading:
+                    Icon(iconForCategoryKey(c.icon), color: categoryColor(c)),
                 title: Text(c.name),
                 onTap: () => Navigator.pop(context, c),
               ),
@@ -109,6 +110,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _saving = false;
     }
     if (!mounted) return;
+    _focus.unfocus(); // close the keyboard
     _input.clear();
     setState(() {
       _draft = null;
@@ -138,7 +140,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 onChanged: _onChanged,
                 onSubmitted: (_) => _save(),
                 textInputAction: TextInputAction.done,
-                decoration: const InputDecoration(hintText: 'e.g. dentist 4000'),
+                decoration:
+                    const InputDecoration(hintText: 'e.g. dentist 4000'),
               ),
             ),
             const SizedBox(width: 10),
@@ -156,7 +159,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Widget _totals() {
     Widget col(String label, double v, {bool gradient = false}) {
-      final style = Theme.of(context).textTheme.headlineMedium!.copyWith(fontSize: 26);
+      final style =
+          Theme.of(context).textTheme.headlineMedium!.copyWith(fontSize: 26);
       final text = Text(formatInr(v), style: style);
       return Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -183,7 +187,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Widget _modelBanner() {
     Widget wrap(Widget child) => Padding(
-        padding: const EdgeInsets.only(bottom: 16), child: GlassCard(padding: const EdgeInsets.all(14), child: child));
+        padding: const EdgeInsets.only(bottom: 16),
+        child: GlassCard(padding: const EdgeInsets.all(14), child: child));
     switch (_app.status) {
       case ModelStatus.ready:
         return const SizedBox.shrink();
@@ -199,13 +204,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       case ModelStatus.downloading:
       case ModelStatus.loading:
         final dl = _app.status == ModelStatus.downloading;
-        return wrap(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        return wrap(
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(dl
               ? 'Downloading the offline model (about 23 MB, one time)…'
               : 'Getting the model ready…'),
           const SizedBox(height: 8),
           LinearProgressIndicator(
-              value: _app.progress == 0 ? null : _app.progress, borderRadius: BorderRadius.circular(4)),
+              value: _app.progress == 0 ? null : _app.progress,
+              borderRadius: BorderRadius.circular(4)),
         ]));
     }
   }
@@ -218,11 +225,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(
-              child: Text(d.amount == null ? 'Add an amount' : formatInr(d.amount!),
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 20)),
+              child: Text(
+                  d.amount == null ? 'Add an amount' : formatInr(d.amount!),
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleMedium
+                      ?.copyWith(fontSize: 20)),
             ),
             ActionChip(
-              avatar: Icon(iconForCategoryKey(cat.icon), size: 16, color: categoryColor(cat)),
+              avatar: Icon(iconForCategoryKey(cat.icon),
+                  size: 16, color: categoryColor(cat)),
               label: Text(cat.name),
               onPressed: () async {
                 final c = await _pickCategory();
@@ -243,7 +255,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       return const [
         Padding(
             padding: EdgeInsets.all(32),
-            child: Center(child: Text('No expenses yet', style: TextStyle(color: AppColors.muted))))
+            child: Center(
+                child: Text('No expenses yet',
+                    style: TextStyle(color: AppColors.muted))))
       ];
     }
     return [
@@ -253,14 +267,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           child: Dismissible(
             key: ValueKey(e.id),
             background: Container(
-                decoration: BoxDecoration(color: AppColors.red, borderRadius: BorderRadius.circular(20))),
+                decoration: BoxDecoration(
+                    color: AppColors.red,
+                    borderRadius: BorderRadius.circular(20))),
             onDismissed: (_) {
               unawaited(_app.delete(e));
               ScaffoldMessenger.of(context)
                 ..clearSnackBars()
                 ..showSnackBar(SnackBar(
                   content: Text('Deleted ${formatInr(e.amount)}'),
-                  action: SnackBarAction(label: 'Undo', onPressed: () => unawaited(_app.restore(e))),
+                  action: SnackBarAction(
+                      label: 'Undo',
+                      onPressed: () => unawaited(_app.restore(e))),
                 ));
             },
             child: _row(e),
@@ -280,15 +298,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         IconTile(icon: iconForCategoryKey(c.icon), color: categoryColor(c)),
         const SizedBox(width: 12),
         Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(e.description.isEmpty ? e.rawInput : e.description,
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 2),
             Text('${c.name} • ${e.date.day}/${e.date.month}/${e.date.year}',
                 style: const TextStyle(color: AppColors.muted, fontSize: 12)),
           ]),
         ),
-        Text(formatInr(e.amount), style: const TextStyle(fontWeight: FontWeight.w700)),
+        Text(formatInr(e.amount),
+            style: const TextStyle(fontWeight: FontWeight.w700)),
       ]),
     );
   }

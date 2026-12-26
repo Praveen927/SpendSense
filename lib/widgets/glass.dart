@@ -14,7 +14,8 @@ class AppBackground extends StatelessWidget {
         height: size,
         decoration: BoxDecoration(
             shape: BoxShape.circle,
-            gradient: RadialGradient(colors: [c.withValues(alpha: 0.22), c.withValues(alpha: 0)])),
+            gradient: RadialGradient(
+                colors: [c.withValues(alpha: 0.22), c.withValues(alpha: 0)])),
       );
 
   @override
@@ -35,7 +36,12 @@ class AppBackground extends StatelessWidget {
 /// Frosted-glass panel. [blur] off gives a cheap translucent fill for long lists.
 class GlassCard extends StatelessWidget {
   const GlassCard(
-      {super.key, required this.child, this.padding = const EdgeInsets.all(16), this.radius = 24, this.blur = true, this.onTap});
+      {super.key,
+      required this.child,
+      this.padding = const EdgeInsets.all(16),
+      this.radius = 24,
+      this.blur = true,
+      this.onTap});
   final Widget child;
   final EdgeInsetsGeometry padding;
   final double radius;
@@ -65,14 +71,18 @@ class GlassCard extends StatelessWidget {
     }
     return ClipRRect(
       borderRadius: r,
-      child: blur ? BackdropFilter(filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18), child: box) : box,
+      child: blur
+          ? BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18), child: box)
+          : box,
     );
   }
 }
 
 /// Violet-to-coral pill button; greyed out when [onPressed] is null.
 class GradientButton extends StatelessWidget {
-  const GradientButton({super.key, required this.label, required this.onPressed, this.icon});
+  const GradientButton(
+      {super.key, required this.label, required this.onPressed, this.icon});
   final String label;
   final IconData? icon;
   final VoidCallback? onPressed;
@@ -87,7 +97,12 @@ class GradientButton extends StatelessWidget {
             gradient: AppColors.accent,
             borderRadius: BorderRadius.circular(30),
             boxShadow: on
-                ? [BoxShadow(color: AppColors.blue.withValues(alpha: 0.45), blurRadius: 16, offset: const Offset(0, 6))]
+                ? [
+                    BoxShadow(
+                        color: AppColors.blue.withValues(alpha: 0.45),
+                        blurRadius: 16,
+                        offset: const Offset(0, 6))
+                  ]
                 : null),
         child: Material(
           type: MaterialType.transparency,
@@ -97,8 +112,13 @@ class GradientButton extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                if (icon != null) ...[Icon(icon, size: 18, color: Colors.white), const SizedBox(width: 6)],
-                Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                if (icon != null) ...[
+                  Icon(icon, size: 18, color: Colors.white),
+                  const SizedBox(width: 6)
+                ],
+                Text(label,
+                    style: const TextStyle(
+                        color: Colors.white, fontWeight: FontWeight.w600)),
               ]),
             ),
           ),
@@ -110,7 +130,8 @@ class GradientButton extends StatelessWidget {
 
 /// Rounded tinted tile holding a category icon.
 class IconTile extends StatelessWidget {
-  const IconTile({super.key, required this.icon, required this.color, this.size = 44});
+  const IconTile(
+      {super.key, required this.icon, required this.color, this.size = 44});
   final IconData icon;
   final Color color;
   final double size;
@@ -120,14 +141,19 @@ class IconTile extends StatelessWidget {
         width: size,
         height: size,
         decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(14)),
+            color: color.withValues(alpha: 0.2),
+            borderRadius: BorderRadius.circular(14)),
         child: Icon(icon, color: color, size: size * 0.5),
       );
 }
 
-/// Floating glass bottom bar; the selected item shows a gradient pill with its label.
+/// Bottom bar of separate floating glass buttons; the selected one is filled with the gradient.
 class GlassNavBar extends StatelessWidget {
-  const GlassNavBar({super.key, required this.index, required this.onChanged, required this.items});
+  const GlassNavBar(
+      {super.key,
+      required this.index,
+      required this.onChanged,
+      required this.items});
   final int index;
   final ValueChanged<int> onChanged;
   final List<(IconData, String)> items;
@@ -135,33 +161,44 @@ class GlassNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(40, 0, 40, 12),
-          child: GlassCard(
-            radius: 32,
-            padding: const EdgeInsets.all(6),
-            child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-              for (var i = 0; i < items.length; i++)
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            for (var i = 0; i < items.length; i++)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: GestureDetector(
                   onTap: () => onChanged(i),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                    decoration: BoxDecoration(
-                        gradient: i == index ? AppColors.accent : null,
-                        borderRadius: BorderRadius.circular(26)),
-                    child: Row(children: [
-                      Icon(items[i].$1, size: 22, color: i == index ? Colors.white : AppColors.muted),
-                      if (i == index) ...[
-                        const SizedBox(width: 6),
-                        Text(items[i].$2,
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-                      ],
-                    ]),
+                  child: ClipOval(
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                      // One surface: the gradient (or glass) fills right to the rim.
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        width: 60,
+                        height: 60,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                              color: AppColors.glass(0.22), width: 1.5),
+                          gradient: i == index
+                              ? AppColors.accent
+                              : LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                      AppColors.glass(0.07),
+                                      AppColors.glass(0.02)
+                                    ]),
+                        ),
+                        child: Icon(items[i].$1,
+                            size: 26,
+                            color: i == index ? Colors.white : AppColors.muted),
+                      ),
+                    ),
                   ),
                 ),
-            ]),
-          ),
+              ),
+          ]),
         ),
       );
 }
