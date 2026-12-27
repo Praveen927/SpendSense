@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 
 import '../utils/currency.dart';
 import '../theme.dart';
+import 'motion.dart';
 import 'package:solar_icons/solar_icons.dart';
 
 /// Navy-to-plum backdrop with a few soft colour glows; sits behind every screen.
@@ -138,7 +139,7 @@ class PillChip extends StatelessWidget {
   final IconData? icon;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) => Pressable(
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
@@ -176,7 +177,7 @@ class RoundButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Tooltip(
         message: tooltip ?? '',
-        child: GestureDetector(
+        child: Pressable(
           onTap: onTap,
           child: Container(
             width: 48,
@@ -252,8 +253,17 @@ class MoneyText extends StatelessWidget {
 
   static final _wholeFormats = <String, NumberFormat>{};
 
+  // No begin value: the first build shows the amount at once, and a later change
+  // (say, after adding an expense) counts from the old amount to the new one.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(end: amount),
+        duration: const Duration(milliseconds: 550),
+        curve: Curves.easeOutCubic,
+        builder: (context, v, child) => _text(v),
+      );
+
+  Widget _text(double amount) {
     final cur = currentCurrency;
     final whole = _wholeFormats.putIfAbsent(
         cur.code, () => NumberFormat.decimalPattern(cur.locale));
@@ -382,15 +392,26 @@ class GlassNavBar extends StatelessWidget {
             for (var i = 0; i < items.length; i++)
               Tooltip(
                 message: items[i].$2,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
+                child: Pressable(
                   onTap: () => onChanged(i),
+                  scale: 0.85,
                   child: SizedBox(
                     width: _tab,
                     height: _dock - 2,
-                    child: Icon(items[i].$1,
-                        size: 25,
-                        color: i == index ? AppColors.accent : AppColors.faint),
+                    child: AnimatedScale(
+                      scale: i == index ? 1.12 : 1,
+                      duration: _move,
+                      curve: Curves.easeOutBack,
+                      child: TweenAnimationBuilder<Color?>(
+                        tween: ColorTween(
+                            end: i == index
+                                ? AppColors.accent
+                                : AppColors.faint),
+                        duration: _move,
+                        builder: (context, c, child) =>
+                            Icon(items[i].$1, size: 25, color: c),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -400,8 +421,9 @@ class GlassNavBar extends StatelessWidget {
 
   Widget _addButton() => Tooltip(
         message: addOpen ? 'Close' : 'Add expense',
-        child: GestureDetector(
+        child: Pressable(
           onTap: onAdd,
+          scale: 0.9,
           child: Container(
             width: _action,
             height: _action,

@@ -26,10 +26,16 @@ class BudgetBar extends StatelessWidget {
           height: 10,
           color: AppColors.glass(0.08),
           alignment: Alignment.centerLeft,
-          child: FractionallySizedBox(
-            widthFactor: f.clamp(0.02, 1.0),
-            heightFactor:
-                1, // loose constraints from the aligned Container would give the fill zero height
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: f.clamp(0.02, 1.0)),
+            duration: const Duration(milliseconds: 700),
+            curve: Curves.easeOutCubic,
+            builder: (_, w, child) => FractionallySizedBox(
+              widthFactor: w,
+              // loose constraints from the aligned Container would give the fill zero height
+              heightFactor: 1,
+              child: child,
+            ),
             child: DecoratedBox(
               decoration: BoxDecoration(
                   gradient: over

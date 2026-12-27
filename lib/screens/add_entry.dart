@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/date_field.dart';
 import '../widgets/glass.dart';
+import '../widgets/motion.dart';
 
 Future<void> showTypeEntry(BuildContext context) => showModalBottomSheet<void>(
       context: context,
@@ -178,8 +179,17 @@ class _TypeSheetState extends State<_TypeSheet> {
               ),
             ]),
           ),
-          if (_answer != null) _answerCard(_answer!),
-          for (var i = 0; i < _drafts.length; i++) _previewCard(_drafts[i], i),
+          // Cards ease in and the sheet grows with them instead of jumping.
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOut,
+            alignment: Alignment.topCenter,
+            child: Column(children: [
+              if (_answer != null) FadeSlideIn(child: _answerCard(_answer!)),
+              for (var i = 0; i < _drafts.length; i++)
+                FadeSlideIn(child: _previewCard(_drafts[i], i)),
+            ]),
+          ),
         ]),
       ),
     );

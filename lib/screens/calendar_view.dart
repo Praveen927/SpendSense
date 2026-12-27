@@ -125,18 +125,22 @@ class _CalendarViewState extends State<CalendarView> {
                               color: AppColors.faint, fontSize: 11)))),
           ]),
           const SizedBox(height: 4),
-          GridView.count(
-            crossAxisCount: 7,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            childAspectRatio: 0.8,
-            children: [
-              for (final d in monthGrid(_month))
-                if (d == null)
-                  const SizedBox.shrink()
-                else
-                  _cell(d, _spend[dayKey(d)] ?? 0, peak, now),
-            ],
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 180),
+            child: GridView.count(
+              key: ValueKey(_month),
+              crossAxisCount: 7,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              childAspectRatio: 0.8,
+              children: [
+                for (final d in monthGrid(_month))
+                  if (d == null)
+                    const SizedBox.shrink()
+                  else
+                    _cell(d, _spend[dayKey(d)] ?? 0, peak, now),
+              ],
+            ),
           ),
         ]),
       ),
@@ -168,7 +172,8 @@ class _CalendarViewState extends State<CalendarView> {
     final isToday = d == now;
     return GestureDetector(
       onTap: future ? null : () => _pick(d),
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
         margin: const EdgeInsets.all(2),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),

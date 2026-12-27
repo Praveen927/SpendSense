@@ -5,6 +5,7 @@ import 'package:home_widget/home_widget.dart';
 
 import '../theme.dart';
 import '../widgets/glass.dart';
+import '../widgets/motion.dart';
 import 'add_entry.dart';
 import 'dashboard_screen.dart';
 import 'home_screen.dart';
@@ -19,10 +20,16 @@ class RootShell extends StatefulWidget {
   State<RootShell> createState() => _RootShellState();
 }
 
-class _RootShellState extends State<RootShell> {
+class _RootShellState extends State<RootShell>
+    with SingleTickerProviderStateMixin {
   int _tab = 0;
   bool _navVisible = true;
   bool _dialOpen = false; // the + speed-dial
+  // Plays on every tab change: the new tab fades in and rises a few pixels.
+  late final _fade = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 260), value: 1);
+  late final _eased =
+      CurvedAnimation(parent: _fade, curve: Curves.easeOutCubic);
   StreamSubscription<Uri?>? _widgetTaps;
 
   @override
@@ -40,11 +47,15 @@ class _RootShellState extends State<RootShell> {
         if (mounted) unawaited(showTypeEntry(context));
       });
 
-  void _go(int i) => setState(() {
-        _tab = i;
-        _navVisible = true;
-        _dialOpen = false;
-      });
+  void _go(int i) {
+    if (i != _tab) unawaited(_fade.forward(from: 0));
+    currentTab.value = i;
+    setState(() {
+      _tab = i;
+      _navVisible = true;
+      _dialOpen = false;
+    });
+  }
 
   // Closes the speed-dial, then opens the chosen way of adding.
   void _add(Future<void> Function(BuildContext) open) {
@@ -55,6 +66,7 @@ class _RootShellState extends State<RootShell> {
   @override
   void dispose() {
     _widgetTaps?.cancel();
+    _fade.dispose();
     super.dispose();
   }
 
@@ -82,12 +94,19 @@ class _RootShellState extends State<RootShell> {
       body: Stack(children: [
         NotificationListener<ScrollUpdateNotification>(
           onNotification: _onScroll,
-          child: IndexedStack(index: _tab, children: [
-            HomeScreen(onViewAll: () => _go(1)),
-            const TransactionsScreen(),
-            const DashboardScreen(),
-            const MoreScreen(),
-          ]),
+          child: FadeTransition(
+            opacity: _eased,
+            child: SlideTransition(
+              position: Tween(begin: const Offset(0, 0.018), end: Offset.zero)
+                  .animate(_eased),
+              child: IndexedStack(index: _tab, children: [
+                HomeScreen(onViewAll: () => _go(1)),
+                const TransactionsScreen(),
+                const DashboardScreen(),
+                const MoreScreen(),
+              ]),
+            ),
+          ),
         ),
         // Dims the screen while the speed-dial is open; a tap anywhere closes it.
         Positioned.fill(
@@ -187,7 +206,7 @@ class _DialChip extends StatelessWidget {
       child: AnimatedOpacity(
         opacity: open ? 1 : 0,
         duration: d,
-        child: GestureDetector(
+        child: Pressable(
           onTap: onTap,
           child: Container(
             padding: const EdgeInsets.fromLTRB(18, 8, 8, 8),

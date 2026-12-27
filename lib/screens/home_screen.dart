@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../widgets/expense_tile.dart';
 import '../widgets/glass.dart';
+import '../widgets/motion.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../utils/formatters.dart';
@@ -79,7 +80,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           _modelBanner(),
           const TwoToneTitle('Total Spent', 'This month'),
           const SizedBox(height: 16),
-          _hero(),
+          FadeSlideIn(child: _hero()),
           const SizedBox(height: 16),
           const SizedBox(height: 28),
           Row(children: [
@@ -90,9 +91,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             Text('This month', style: TextStyle(color: AppColors.glass(0.6))),
           ]),
           const SizedBox(height: 12),
-          _stats(),
+          FadeSlideIn(index: 1, child: _stats()),
           const SizedBox(height: 20),
-          _history(),
+          FadeSlideIn(index: 2, child: _history()),
         ],
       ),
     );

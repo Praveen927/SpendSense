@@ -7,6 +7,7 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/glass.dart';
+import '../widgets/motion.dart';
 import 'package:solar_icons/solar_icons.dart';
 
 /// Analytics: spending by category (donut) and over time (area line), with a period filter and a multi-select category filter.
@@ -22,6 +23,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Period _period = Period.thisMonth;
   final Set<int> _cats = {}; // empty = all categories
   int? _touchedSlice;
+  int _sweep = 0;
   int _loadId = 0; // drops answers from filters that were changed meanwhile
 
   List<({int categoryId, double total, int count})> _byCategory = [];
@@ -33,13 +35,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void initState() {
     super.initState();
     _app.addListener(_onApp);
+    currentTab.addListener(_onTab);
     _load();
   }
 
   @override
   void dispose() {
+    currentTab.removeListener(_onTab);
     _app.removeListener(_onApp);
     super.dispose();
+  }
+
+  // Coming back to this tab replays the donut's sweep.
+  void _onTab() {
+    if (currentTab.value == 2 && mounted) setState(() => _sweep++);
   }
 
   // This tab stays alive next to Home, so reload when an entry is added/edited/deleted.
@@ -62,6 +71,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _byBucket = byBucket;
       _touchedSlice = null;
       _loaded = true;
+      _sweep++; // new numbers: draw the donut in again
     });
   }
 
@@ -285,36 +295,43 @@ class _DashboardScreenState extends State<DashboardScreen> {
               top: 0,
               bottom: 0,
               width: 208,
-              child: PieChart(PieChartData(
-                sectionsSpace: 1.5,
-                centerSpaceRadius: 56,
-                pieTouchData: PieTouchData(touchCallback: (event, response) {
-                  final i = response?.touchedSection?.touchedSectionIndex;
-                  if (event is FlTapUpEvent &&
-                      i != null &&
-                      i >= 0 &&
-                      i < slices.length) {
-                    setState(
-                        () => _touchedSlice = _touchedSlice == i ? null : i);
-                  }
-                }),
-                sections: [
-                  for (var i = 0; i < slices.length; i++)
-                    PieChartSectionData(
-                      value: slices[i].total,
-                      // Lit from the top left: a lighter edge and a darker far edge make it look raised.
-                      gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            _shade(slices[i].color, 0.1),
-                            _shade(slices[i].color, -0.12)
-                          ]),
-                      radius: i == t ? 46 : 40,
-                      showTitle: false,
+              child: SweepReveal(
+                  key: ValueKey(_sweep),
+                  child: PieChart(
+                    PieChartData(
+                      sectionsSpace: 1.5,
+                      centerSpaceRadius: 56,
+                      pieTouchData:
+                          PieTouchData(touchCallback: (event, response) {
+                        final i = response?.touchedSection?.touchedSectionIndex;
+                        if (event is FlTapUpEvent &&
+                            i != null &&
+                            i >= 0 &&
+                            i < slices.length) {
+                          setState(() =>
+                              _touchedSlice = _touchedSlice == i ? null : i);
+                        }
+                      }),
+                      sections: [
+                        for (var i = 0; i < slices.length; i++)
+                          PieChartSectionData(
+                            value: slices[i].total,
+                            // Lit from the top left: a lighter edge and a darker far edge make it look raised.
+                            gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  _shade(slices[i].color, 0.1),
+                                  _shade(slices[i].color, -0.12)
+                                ]),
+                            radius: i == t ? 46 : 40,
+                            showTitle: false,
+                          ),
+                      ],
                     ),
-                ],
-              )),
+                    duration: const Duration(milliseconds: 300),
+                    curve: Curves.easeOutCubic,
+                  )),
             ),
             // Total (or the touched slice) in the hole of the ring.
             Positioned(
