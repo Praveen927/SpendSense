@@ -38,14 +38,19 @@ class _RootShellState extends State<RootShell>
     // A tap on the home-screen widget goes straight to typing a new entry.
     _widgetTaps = HomeWidget.widgetClicked.listen((_) => _typeEntry());
     HomeWidget.initiallyLaunchedFromHomeWidget().then((uri) {
-      if (uri != null) _typeEntry();
+      // Cold start: wait out the splash -> Home cross-fade (450 ms) first.
+      if (uri != null) {
+        unawaited(Future<void>.delayed(
+            const Duration(milliseconds: 600), _typeEntry));
+      }
     });
   }
 
   // After the frame, so the shell is on screen before the sheet opens.
   void _typeEntry() => WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(showTypeEntry(context));
+        if (mounted) _add(showTypeEntry);
       });
+  bool _sheetOpen = false;
 
   void _go(int i) {
     if (i != _tab) unawaited(_fade.forward(from: 0));
@@ -60,7 +65,9 @@ class _RootShellState extends State<RootShell>
   // Closes the speed-dial, then opens the chosen way of adding.
   void _add(Future<void> Function(BuildContext) open) {
     setState(() => _dialOpen = false);
-    unawaited(open(context));
+    if (_sheetOpen) return; // e.g. a widget tap while a sheet is already up
+    _sheetOpen = true;
+    unawaited(open(context).whenComplete(() => _sheetOpen = false));
   }
 
   @override
@@ -160,18 +167,18 @@ class _RootShellState extends State<RootShell>
                   _DialChip(
                       open: _dialOpen,
                       delay: 60,
-                      icon: SolarIconsBold.penNewSquare,
-                      color: const Color(0xFFFEA86B),
-                      label: 'Fill a form',
-                      onTap: () => _add(showManualEntry)),
+                      icon: SolarIconsBold.stars,
+                      color: AppColors.accent,
+                      label: 'Smart entry',
+                      onTap: () => _add(showTypeEntry)),
                   const SizedBox(height: 10),
                   _DialChip(
                       open: _dialOpen,
                       delay: 0,
-                      icon: SolarIconsBold.keyboard,
-                      color: AppColors.accent,
-                      label: 'Type it',
-                      onTap: () => _add(showTypeEntry)),
+                      icon: SolarIconsBold.penNewSquare,
+                      color: const Color(0xFFFEA86B),
+                      label: 'Manual entry',
+                      onTap: () => _add(showManualEntry)),
                 ]),
           ),
         ),

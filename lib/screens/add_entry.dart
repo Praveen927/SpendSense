@@ -70,6 +70,7 @@ class _TypeSheetState extends State<_TypeSheet> {
   }
 
   void _onChanged(String v) {
+    setState(() {}); // examples hide once there is text
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 300), () => _parse(v));
   }
@@ -136,12 +137,46 @@ class _TypeSheetState extends State<_TypeSheet> {
           20, 4, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
       child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Row(children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(colors: [
+                  AppColors.accent,
+                  AppColors.accent.withValues(alpha: 0.45)
+                ]),
+              ),
+              child: const Icon(SolarIconsBold.stars,
+                  size: 20, color: Colors.white),
+            ),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Smart entry',
+                        style: TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.w600)),
+                    Text('Type it your way. I file it.',
+                        style: TextStyle(color: AppColors.muted, fontSize: 12)),
+                  ]),
+            ),
+          ]),
+          const SizedBox(height: 14),
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
               color: const Color(0xFF080912),
               borderRadius: BorderRadius.circular(34),
-              border: Border.all(color: AppColors.glass(0.12)),
+              border:
+                  Border.all(color: AppColors.accent.withValues(alpha: 0.35)),
+              boxShadow: [
+                BoxShadow(
+                    color: AppColors.accent.withValues(alpha: 0.12),
+                    blurRadius: 18)
+              ],
             ),
             child: Row(children: [
               const SizedBox(width: 12),
@@ -153,7 +188,7 @@ class _TypeSheetState extends State<_TypeSheet> {
                   onSubmitted: (_) => _save(),
                   textInputAction: TextInputAction.done,
                   decoration: const InputDecoration(
-                    hintText: 'Type "dentist 4000" or ask "how much on food?"',
+                    hintText: 'Add an expense or ask a question',
                     filled: false,
                     isCollapsed: true,
                     contentPadding: EdgeInsets.zero,
@@ -178,6 +213,31 @@ class _TypeSheetState extends State<_TypeSheet> {
                 ),
               ),
             ]),
+          ),
+          // Tap an example to try it; they go away once there is text.
+          AnimatedSize(
+            duration: const Duration(milliseconds: 200),
+            alignment: Alignment.topCenter,
+            child: _input.text.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Wrap(spacing: 8, runSpacing: 8, children: [
+                      for (final e in const [
+                        'lunch 250',
+                        'taxi 120 yesterday',
+                        'netflix 649, gym 1500',
+                        'how much on food this week?'
+                      ])
+                        PillChip(
+                            label: e,
+                            selected: false,
+                            onTap: () {
+                              setState(() => _input.text = e);
+                              _onChanged(e);
+                            }),
+                    ]),
+                  )
+                : const SizedBox(width: double.infinity),
           ),
           // Cards ease in and the sheet grows with them instead of jumping.
           AnimatedSize(
