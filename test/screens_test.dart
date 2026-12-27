@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:money_manager/data/app_database.dart';
 import 'package:money_manager/models/models.dart';
+import 'package:money_manager/screens/calendar_view.dart';
 import 'package:money_manager/screens/home_screen.dart';
 import 'package:money_manager/screens/more_screen.dart';
 import 'package:money_manager/screens/onboarding_screen.dart';
@@ -66,6 +67,26 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('calendar shows a day total in its cell and lists that day', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 740));
+    final now = DateTime.now();
+    await tester.runAsync(() => AppDatabase.instance.insertExpense(Expense(
+        amount: 4200,
+        categoryId: AppState.instance.categories[0].id,
+        description: 'Calendar test',
+        rawInput: 'x',
+        date: DateTime(now.year, now.month, now.day, 9))));
+    await tester.pumpWidget(app(const SingleChildScrollView(child: CalendarView())));
+    // SQLite answers on real threads, so let real time pass until the cell shows.
+    for (var i = 0; i < 40 && find.text('Calendar test').evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+    }
+    expect(find.text('4.2k'), findsOneWidget); // today's cell
+    expect(find.text('Calendar test'), findsOneWidget); // today is selected
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('splash renders', (tester) async {
     await tester.binding.setSurfaceSize(const Size(360, 740));

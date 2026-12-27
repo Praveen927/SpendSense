@@ -43,6 +43,10 @@ AppState (lib/state/app_state.dart)     the one ChangeNotifier that ties it toge
 
 When a saved entry takes the overall monthly budget or its category budget past 80% or 100%, a snackbar says so ("Food & Dining: ₹300 over the ₹5,000 budget"). Each threshold warns once, and only entries dated in the current month count. It is in-app only, not a system notification, since entries can only be added inside the app.
 
+### 2b2. Calendar
+
+Transactions has a List | Calendar switch. Calendar shows one month as a grid (weeks start on Monday) with the month total on top and arrows to move between months (not past the current one). Each day cell shows the day number and what was spent that day in short form (`450`, `1.2k`); the more spent, the stronger the tint. Today has a ring and the chosen day a white border. Tapping a day (future days are dimmed) lists that day's entries below the grid with the day total; they can be edited or swiped away like anywhere else, and the grid updates. The month's totals come from SQL (`spendByBucket`).
+
 ### 2c. Ask your money
 
 A text with no amount that reads like a question is answered instead of saved: `how much on food this week?`, `how many times on coffee`, `biggest expense last month`, `which category did I spend most on?`, `average per day this month`. Periods: today, yesterday, this and last week (Monday start), this and last month, this and last year, last N days, past week or month, all time; the default is this month. The subject is a category word or a search word in the description. The answer card says nothing is saved. Questions are read by keyword rules (`lib/ai/ask.dart`), not the model, so they work before the download. The numbers come from `AppDatabase.summary`, `spendByCategory` and `expenses(biggestFirst:)`.
