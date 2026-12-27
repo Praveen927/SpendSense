@@ -55,7 +55,8 @@ class AppDatabase {
   // Budgets (category_id 0 = the overall monthly limit) and monthly recurring rules.
   // Small key/value store: user name, onboarding done, model download consent.
   static Future<void> _createV3(Database db) async {
-    await db.execute('CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+    await db.execute(
+        'CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
   }
 
   static Future<void> _createV2(Database db) async {
@@ -96,13 +97,15 @@ class AppDatabase {
   Future<void> updateExpense(int id,
           {required double amount,
           required int categoryId,
-          required String description}) async =>
+          required String description,
+          DateTime? date}) async =>
       (await db).update(
           'transactions',
           {
             'amount': amount,
             'category_id': categoryId,
-            'description': description
+            'description': description,
+            if (date != null) 'transaction_date': date.toIso8601String(),
           },
           where: 'id = ?',
           whereArgs: [id]);
@@ -318,11 +321,12 @@ class AppDatabase {
   // ---- settings -----------------------------------------------------------
 
   Future<String?> setting(String key) async {
-    final r = await (await db).query('settings', where: 'key = ?', whereArgs: [key]);
+    final r =
+        await (await db).query('settings', where: 'key = ?', whereArgs: [key]);
     return r.isEmpty ? null : r.first['value'] as String;
   }
 
-  Future<void> setSetting(String key, String value) async => (await db).insert(
-      'settings', {'key': key, 'value': value},
-      conflictAlgorithm: ConflictAlgorithm.replace);
+  Future<void> setSetting(String key, String value) async =>
+      (await db).insert('settings', {'key': key, 'value': value},
+          conflictAlgorithm: ConflictAlgorithm.replace);
 }

@@ -141,4 +141,15 @@ void main() {
     final top = await db.expenses(from: may, to: june.subtract(const Duration(microseconds: 1)), limit: 1, biggestFirst: true);
     expect(top.single.amount, 900);
   });
+
+  test('editing can move an expense to another day', () async {
+    final id = await db.insertExpense(Expense(
+        amount: 10, categoryId: cat['Others']!, description: 'move me', rawInput: 'x', date: DateTime(2036, 1, 5, 9, 30)));
+    await db.updateExpense(id,
+        amount: 10, categoryId: cat['Others']!, description: 'move me', date: DateTime(2036, 1, 20, 9, 30));
+    final e = (await db.expenses(search: 'move me')).single;
+    expect(e.date, DateTime(2036, 1, 20, 9, 30));
+    expect(await db.dayTotal(DateTime(2036, 1, 5)), 0);
+    expect(await db.dayTotal(DateTime(2036, 1, 20)), 10);
+  });
 }

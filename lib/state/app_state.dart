@@ -496,9 +496,16 @@ class AppState extends ChangeNotifier {
   Future<void> update(Expense old,
       {required double amount,
       required Category category,
-      required String description}) async {
+      required String description,
+      required DateTime date}) async {
+    // Keep the time of day; only the day changes.
+    final when = DateTime(
+        date.year, date.month, date.day, old.date.hour, old.date.minute);
     await db.updateExpense(old.id!,
-        amount: amount, categoryId: category.id, description: description);
+        amount: amount,
+        categoryId: category.id,
+        description: description,
+        date: when);
     if (category.id != old.categoryId) await _learn(description, category);
     await refresh();
   }

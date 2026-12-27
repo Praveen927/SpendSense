@@ -89,6 +89,7 @@ ThemeData buildAppTheme() {
         const ProgressIndicatorThemeData(color: AppColors.accent),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: AppColors.sheet,
+      actionTextColor: AppColors.accent, // Undo etc. stays readable on the dark bar
       contentTextStyle: const TextStyle(color: AppColors.text),
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),

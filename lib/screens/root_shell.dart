@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:home_widget/home_widget.dart';
 
 import '../widgets/glass.dart';
+import 'add_entry.dart';
 import 'dashboard_screen.dart';
 import 'home_screen.dart';
 import 'more_screen.dart';
@@ -25,10 +26,17 @@ class _RootShellState extends State<RootShell> {
   @override
   void initState() {
     super.initState();
-    // A tap on the home-screen widget always lands on the entry box (tab 0).
-    _widgetTaps =
-        HomeWidget.widgetClicked.listen((_) => setState(() => _tab = 0));
+    // A tap on the home-screen widget goes straight to typing a new entry.
+    _widgetTaps = HomeWidget.widgetClicked.listen((_) => _typeEntry());
+    HomeWidget.initiallyLaunchedFromHomeWidget().then((uri) {
+      if (uri != null) _typeEntry();
+    });
   }
+
+  // After the frame, so the shell is on screen before the sheet opens.
+  void _typeEntry() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(showTypeEntry(context));
+      });
 
   void _go(int i) => setState(() {
         _tab = i;
@@ -82,6 +90,7 @@ class _RootShellState extends State<RootShell> {
               child: GlassNavBar(
                 index: _tab,
                 onChanged: _go,
+                onAdd: () => unawaited(showAddMenu(context)),
                 items: const [
                   (SolarIconsBold.home2, SolarIconsOutline.home2, 'Home'),
                   (

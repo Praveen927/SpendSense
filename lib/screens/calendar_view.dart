@@ -192,7 +192,7 @@ class _CalendarViewState extends State<CalendarView> {
           if (v > 0)
             FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text(formatCompact(v),
+              child: Text('${currentCurrency.symbol}${formatCompact(v)}',
                   style: const TextStyle(fontSize: 10, color: AppColors.muted)),
             ),
         ]),

@@ -1,9 +1,5 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-import 'package:home_widget/home_widget.dart';
 
-import '../models/models.dart';
 import '../widgets/expense_tile.dart';
 import '../widgets/glass.dart';
 import '../state/app_state.dart';
@@ -20,42 +16,18 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
-  final _input = TextEditingController();
-  final _focus = FocusNode();
-  StreamSubscription<Uri?>? _widgetTaps;
   final _app = AppState.instance;
-  Timer? _debounce;
-  List<Draft> _drafts = [];
-  Answer? _answer; // set when the text is a question, not an entry
-  String _draftText = ''; // the text _drafts were read from
-  Map<int, String> _picks = {}; // entry index -> category the user chose
-  bool _saving = false;
-
   @override
   void initState() {
     super.initState();
     _app.addListener(_onApp);
     WidgetsBinding.instance.addObserver(this);
-    // Opened from the home-screen widget: go straight to typing a new entry.
-    HomeWidget.initiallyLaunchedFromHomeWidget().then((uri) {
-      if (uri != null && mounted) _focusSoon();
-    });
-    _widgetTaps = HomeWidget.widgetClicked.listen((_) => _focusSoon());
   }
-
-  // After the frame, so the shell has already switched to this tab.
-  void _focusSoon() => WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _focus.requestFocus();
-      });
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _app.removeListener(_onApp);
-    _debounce?.cancel();
-    _widgetTaps?.cancel();
-    _focus.dispose();
-    _input.dispose();
     super.dispose();
   }
 
@@ -67,79 +39,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   void _onApp() {
-    if (!mounted) return;
-    setState(() {});
-    // The model just became ready: re-read what is already typed.
-    if (_app.status == ModelStatus.ready && _input.text.trim().isNotEmpty) {
-      _parse(_input.text);
-    }
-  }
-
-  void _onChanged(String v) {
-    _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 300), () => _parse(v));
-  }
-
-  Future<void> _parse(String text) async {
-    final a = await _app.ask(text);
-    final ds = a == null ? await _app.previewAll(text) : <Draft>[];
-    if (!mounted || _input.text != text) return; // typed on meanwhile
-    setState(() {
-      _answer = a;
-      _drafts = ds;
-      _draftText = text;
-      _picks = {};
-    });
-  }
-
-  Future<Category?> _pickCategory() => showModalBottomSheet<Category>(
-        context: context,
-        builder: (_) => SafeArea(
-          child: ListView(shrinkWrap: true, children: [
-            for (final c in _app.categories)
-              ListTile(
-                leading:
-                    Icon(iconForCategoryKey(c.icon), color: categoryColor(c)),
-                title: Text(c.name),
-                onTap: () => Navigator.pop(context, c),
-              ),
-          ]),
-        ),
-      );
-
-  bool get _ready =>
-      _drafts.isNotEmpty && _drafts.every((d) => (d.amount ?? 0) > 0);
-
-  Future<void> _save() async {
-    if (_saving) return;
-    _saving = true;
-    final alerts = <String>[];
-    try {
-      // Sent before the 300 ms pause ended: read the final text, not an older draft.
-      if (_draftText != _input.text) {
-        _debounce?.cancel();
-        await _parse(_input.text);
-      }
-      if (!mounted || !_ready) return;
-      for (var i = 0; i < _drafts.length; i++) {
-        final d = _drafts[i];
-        alerts.addAll(await _app.add(d, d.source, categoryName: _picks[i]));
-      }
-    } finally {
-      _saving = false;
-    }
-    if (!mounted) return;
-    _focus.unfocus(); // close the keyboard
-    _input.clear();
-    setState(() {
-      _drafts = [];
-      _answer = null;
-      _picks = {};
-    });
-    if (alerts.isNotEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(alerts.join('\n'))));
-    }
+    if (mounted) setState(() {});
   }
 
   static String _greeting() {
@@ -151,7 +51,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final canSave = _ready;
     return SafeArea(
       bottom: false,
       child: ListView(
@@ -165,7 +64,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     Text(_greeting(),
                         style: const TextStyle(
                             color: AppColors.muted, fontSize: 14)),
-                    Text(_app.userName.isEmpty ? 'Money Manager' : _app.userName,
+                    Text(
+                        _app.userName.isEmpty ? 'Money Manager' : _app.userName,
                         style: const TextStyle(
                             fontSize: 20, fontWeight: FontWeight.w500)),
                   ]),
@@ -181,9 +81,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           const SizedBox(height: 16),
           _hero(),
           const SizedBox(height: 16),
-          _entryPill(canSave),
-          if (_answer != null) _answerCard(_answer!),
-          for (var i = 0; i < _drafts.length; i++) _previewCard(_drafts[i], i),
           const SizedBox(height: 28),
           Row(children: [
             const Expanded(
@@ -240,56 +137,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ]),
     );
   }
-
-  Widget _entryPill(bool canSave) => Container(
-        padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
-        decoration: BoxDecoration(
-          color: const Color(0xFF080912),
-          borderRadius: BorderRadius.circular(34),
-          border: Border.all(color: AppColors.glass(0.12)),
-        ),
-        child: Row(children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-                shape: BoxShape.circle, color: AppColors.glass(0.10)),
-            child: const Icon(SolarIconsBold.plus, size: 22),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: TextField(
-              controller: _input,
-              focusNode: _focus,
-              onChanged: _onChanged,
-              onSubmitted: (_) => _save(),
-              textInputAction: TextInputAction.done,
-              decoration: const InputDecoration(
-                hintText: 'Type "dentist 4000" or ask "how much on food?"',
-                filled: false,
-                isCollapsed: true,
-                contentPadding: EdgeInsets.zero,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-              ),
-            ),
-          ),
-          GestureDetector(
-            onTap: canSave ? _save : null,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: canSave ? AppColors.ink : AppColors.glass(0.10)),
-              child: Icon(SolarIconsOutline.arrowUp,
-                  size: 22, color: canSave ? AppColors.onInk : AppColors.faint),
-            ),
-          ),
-        ]),
-      );
 
   Widget _stat(IconData icon, Color color, String label, Widget big,
           Widget caption) =>
@@ -412,8 +259,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 28),
             child: Center(
-              child: Text(
-                  'No expenses yet. Type one above, e.g. "dentist 4000"',
+              child: Text('No expenses yet. Tap + to add one.',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: AppColors.muted)),
             ),
@@ -463,57 +309,5 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               borderRadius: BorderRadius.circular(4)),
         ]));
     }
-  }
-
-  Widget _answerCard(Answer a) => Padding(
-        padding: const EdgeInsets.only(top: 12),
-        child: GlassCard(
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(a.headline,
-                style:
-                    const TextStyle(fontSize: 28, fontWeight: FontWeight.w300)),
-            const SizedBox(height: 6),
-            Text(a.detail,
-                style: const TextStyle(color: AppColors.muted, fontSize: 13)),
-            const SizedBox(height: 8),
-            const Text('A question, so nothing is saved.',
-                style: TextStyle(color: AppColors.faint, fontSize: 12)),
-          ]),
-        ),
-      );
-
-  Widget _previewCard(Draft d, int i) {
-    final cat = _app.categoryByName(_picks[i] ?? d.category);
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: GlassCard(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Expanded(
-              child: d.amount == null
-                  ? const Text('Add an amount',
-                      style: TextStyle(fontSize: 18, color: AppColors.muted))
-                  : MoneyText(d.amount!, size: 28),
-            ),
-            PillChip(
-              icon: iconForCategoryKey(cat.icon),
-              label: cat.name,
-              selected: false,
-              onTap: () async {
-                final c = await _pickCategory();
-                if (c != null) setState(() => _picks[i] = c.name);
-              },
-            ),
-          ]),
-          const SizedBox(height: 8),
-          if (_drafts.length > 1)
-            Text(d.description, style: const TextStyle(fontSize: 15)),
-          Text(
-              _picks[i] != null ? 'Your choice. I will remember it.' : d.reason,
-              style: const TextStyle(color: AppColors.muted, fontSize: 12)),
-        ]),
-      ),
-    );
   }
 }

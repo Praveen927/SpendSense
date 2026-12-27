@@ -76,61 +76,65 @@ class MoreScreen extends StatelessWidget {
     void open(Widget w) =>
         Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => w));
 
-    return SafeArea(
-      bottom: false,
-      child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 120),
-          children: [
-            const Align(
-              alignment: Alignment.centerLeft,
-              child: IconTile(
-                  icon: SolarIconsBold.magicStick,
-                  color: AppColors.accent,
-                  size: 56,
-                  round: false),
-            ),
-            const SizedBox(height: 24),
-            const TwoToneTitle("Let's manage", 'money smarter.'),
-            const SizedBox(height: 36),
-            const Text('Things you can do',
-                style: TextStyle(color: AppColors.muted)),
-            const SizedBox(height: 12),
-            tile(
-                SolarIconsBold.walletMoney,
-                const Color(0xFF5CC9FB),
-                'Budgets',
-                'Set monthly limits and watch them',
-                () => open(const BudgetsScreen())),
-            tile(
-                SolarIconsBold.restart,
-                const Color(0xFFF7CC64),
-                'Recurring',
-                'Rent, EMI, subscriptions: logged every month',
-                () => open(const RecurringScreen())),
-            tile(
-                SolarIconsBold.widget,
-                const Color(0xFFF473B7),
-                'Categories',
-                'See what each one covers, add your own words',
-                () => open(const CategoriesScreen())),
-            tile(
-                SolarIconsBold.moneyBag,
-                const Color(0xFFA5B4CD),
-                'Currency',
-                '${currentCurrency.name} (${currentCurrency.symbol})',
-                () => _pickCurrency(context)),
-            tile(SolarIconsBold.share, const Color(0xFF32D6B9), 'Export CSV',
-                'Share all expenses as a spreadsheet file', () async {
-              try {
-                await AppState.instance.exportCsv();
-              } catch (e) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Could not export')));
+    // Rebuild when the currency (or anything else in AppState) changes.
+    return ListenableBuilder(
+      listenable: AppState.instance,
+      builder: (context, child) => SafeArea(
+        bottom: false,
+        child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 120),
+            children: [
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: IconTile(
+                    icon: SolarIconsBold.magicStick,
+                    color: AppColors.accent,
+                    size: 56,
+                    round: false),
+              ),
+              const SizedBox(height: 24),
+              const TwoToneTitle("Let's manage", 'money smarter.'),
+              const SizedBox(height: 36),
+              const Text('Things you can do',
+                  style: TextStyle(color: AppColors.muted)),
+              const SizedBox(height: 12),
+              tile(
+                  SolarIconsBold.walletMoney,
+                  const Color(0xFF5CC9FB),
+                  'Budgets',
+                  'Set monthly limits and watch them',
+                  () => open(const BudgetsScreen())),
+              tile(
+                  SolarIconsBold.restart,
+                  const Color(0xFFF7CC64),
+                  'Recurring',
+                  'Rent, EMI, subscriptions: logged every month',
+                  () => open(const RecurringScreen())),
+              tile(
+                  SolarIconsBold.widget,
+                  const Color(0xFFF473B7),
+                  'Categories',
+                  'See what each one covers, add your own words',
+                  () => open(const CategoriesScreen())),
+              tile(
+                  SolarIconsBold.moneyBag,
+                  const Color(0xFFA5B4CD),
+                  'Currency',
+                  '${currentCurrency.name} (${currentCurrency.symbol})',
+                  () => _pickCurrency(context)),
+              tile(SolarIconsBold.share, const Color(0xFF32D6B9), 'Export CSV',
+                  'Share all expenses as a spreadsheet file', () async {
+                try {
+                  await AppState.instance.exportCsv();
+                } catch (e) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Could not export')));
+                  }
                 }
-              }
-            }),
-          ]),
+              }),
+            ]),
+      ),
     );
   }
 }

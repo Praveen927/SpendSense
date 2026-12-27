@@ -311,9 +311,11 @@ class GlassNavBar extends StatelessWidget {
       {super.key,
       required this.index,
       required this.onChanged,
+      required this.onAdd,
       required this.items});
   final int index;
   final ValueChanged<int> onChanged;
+  final VoidCallback onAdd; // the "+" button between the second and third tab
   final List<(IconData selected, IconData idle, String label)> items;
 
   @override
@@ -326,9 +328,10 @@ class GlassNavBar extends StatelessWidget {
         Padding(
           padding: EdgeInsets.only(bottom: 12 + bottom),
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            for (var i = 0; i < items.length; i++)
+            for (var i = 0; i < items.length; i++) ...[
+              if (i == 2) _addButton(),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: Tooltip(
                   message: items[i].$3,
                   child: GestureDetector(
@@ -359,11 +362,38 @@ class GlassNavBar extends StatelessWidget {
                   ),
                 ),
               ),
+            ],
           ]),
         ),
       ]),
     );
   }
+
+  Widget _addButton() => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Tooltip(
+          message: 'Add expense',
+          child: GestureDetector(
+            onTap: onAdd,
+            child: Container(
+              width: 58,
+              height: 58,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: AppColors.pastel,
+                boxShadow: [
+                  BoxShadow(
+                      color: AppColors.accent.withValues(alpha: 0.35),
+                      blurRadius: 18,
+                      offset: const Offset(0, 8)),
+                ],
+              ),
+              child: const Icon(Icons.add_rounded,
+                  size: 36, color: AppColors.onInk),
+            ),
+          ),
+        ),
+      );
 }
 
 /// Progressive blur along the top or bottom edge: thin strips whose blur grows

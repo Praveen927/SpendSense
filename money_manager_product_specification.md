@@ -27,7 +27,7 @@ AppState (lib/state/app_state.dart)     the one ChangeNotifier that ties it toge
 ## 2. User flow
 
 1. **First launch.** The app starts immediately. A banner shows the model download ("about 23 MB, one time") and then "Getting the model ready…". The app is usable meanwhile; entries are filed under Others until the model is ready.
-2. **Add an expense.** Type into the text box. After a 300 ms pause a preview card shows:
+2. **Add an expense.** Tap the round + in the bottom bar, then "Type it" (or "Fill a form" for amount, category and date). In "Type it", type into the text box. After a 300 ms pause a preview card shows:
    - the amount (or "Add an amount"),
    - the category chip,
    - a one-line reason, for example `Similar to "dentist" (76%).`
@@ -51,7 +51,7 @@ Transactions has a List | Calendar switch. Calendar shows one month as a grid (w
 
 A text with no amount that reads like a question is answered instead of saved: `how much on food this week?`, `how many times on coffee`, `biggest expense last month`, `which category did I spend most on?`, `average per day this month`. Periods: today, yesterday, this and last week (Monday start), this and last month, this and last year, last N days, past week or month, all time; the default is this month. The subject is a category word or a search word in the description. The answer card says nothing is saved. Questions are read by keyword rules (`lib/ai/ask.dart`), not the model, so they work before the download. The numbers come from `AppDatabase.summary`, `spendByCategory` and `expenses(biggestFirst:)`.
 
-The home screen shows the month total, the input and preview, and the latest 5 expenses (see 9a).
+The home screen shows the month total, the stats and the latest 5 expenses (see 9a). New entries are added from the + button in the bottom bar. Any entry can be edited, including its date, from the calendar picker.
 
 ### 2.0 Dashboard
 
@@ -71,7 +71,7 @@ Once a day at 8:00 PM (the phone's time zone) a notification says: "How did toda
 
 ### 2.2 Home-screen widget
 
-An Android widget (about 4x2 cells) shows **Today** and **This month** spending and a bar chart of the last 7 days (today's bar is white, empty days a small stub). Tapping it opens the app with the text box focused for a new entry. The app refreshes the widget whenever it adds, changes or deletes an entry; Android also refreshes it about every 30 minutes. After midnight (or a new month) the widget shows ₹0 for the expired period until the app next runs, since the totals are only known to the app.
+An Android widget (about 4x2 cells) shows **Today** and **This month** spending and a bar chart of the last 7 days (today's bar is white, empty days a small stub). Tapping it opens the app with the type-an-entry sheet ready. The app refreshes the widget whenever it adds, changes or deletes an entry; Android also refreshes it about every 30 minutes. After midnight (or a new month) the widget shows ₹0 for the expired period until the app next runs, since the totals are only known to the app.
 
 ## 3. Categories
 

@@ -4,6 +4,7 @@ import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../utils/formatters.dart';
+import '../widgets/date_field.dart';
 import '../widgets/glass.dart';
 
 /// Bottom sheet to change a saved expense's words, amount and category.
@@ -30,6 +31,7 @@ class _EditSheetState extends State<_EditSheet> {
   late final _amount =
       TextEditingController(text: _plain(widget.expense.amount));
   late int _category = widget.expense.categoryId;
+  late DateTime _date = widget.expense.date;
   bool _saving = false;
 
   static String _plain(double v) =>
@@ -52,7 +54,8 @@ class _EditSheetState extends State<_EditSheet> {
     await _app.update(widget.expense,
         amount: _value!,
         category: _app.categoryById(_category),
-        description: _desc.text.trim());
+        description: _desc.text.trim(),
+        date: _date);
     if (mounted) Navigator.pop(context);
   }
 
@@ -87,6 +90,9 @@ class _EditSheetState extends State<_EditSheet> {
                       labelText: 'Amount',
                       prefixText: '${currentCurrency.symbol} '),
                 ),
+                const SizedBox(height: 12),
+                DateField(
+                    date: _date, onChanged: (d) => setState(() => _date = d)),
                 const SizedBox(height: 16),
                 const Text('Category',
                     style: TextStyle(color: AppColors.muted)),

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:money_manager/data/app_database.dart';
 import 'package:money_manager/models/models.dart';
+import 'package:money_manager/screens/add_entry.dart';
 import 'package:money_manager/screens/calendar_view.dart';
 import 'package:money_manager/screens/home_screen.dart';
 import 'package:money_manager/screens/more_screen.dart';
@@ -83,8 +84,30 @@ void main() {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
       await tester.pump();
     }
-    expect(find.text('4.2k'), findsOneWidget); // today's cell
+    expect(find.text('₹4.2k'), findsOneWidget); // today's cell
     expect(find.text('Calendar test'), findsOneWidget); // today is selected
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the + menu offers typing and a form, and the form has a date', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 740));
+    await tester.pumpWidget(app(Builder(
+        builder: (c) => TextButton(onPressed: () => showAddMenu(c), child: const Text('open')))));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Type it'), findsOneWidget);
+    expect(find.text('Fill a form'), findsOneWidget);
+    await tester.tap(find.text('Fill a form'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add an expense'), findsOneWidget);
+    expect(find.text('Date'), findsOneWidget);
+    expect(find.text('Today'), findsOneWidget);
+    // The add button stays off until an amount is typed.
+    VoidCallback? add() => tester.widget<PillButton>(find.byType(PillButton)).onPressed;
+    expect(add(), isNull);
+    await tester.enterText(find.byType(TextField).first, '250');
+    await tester.pump();
+    expect(add(), isNotNull);
     expect(tester.takeException(), isNull);
   });
 
