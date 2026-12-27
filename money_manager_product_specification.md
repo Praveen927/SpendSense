@@ -27,7 +27,7 @@ AppState (lib/state/app_state.dart)     the one ChangeNotifier that ties it toge
 ## 2. User flow
 
 1. **First launch.** The app starts immediately. A banner shows the model download ("about 23 MB, one time") and then "Getting the model ready…". The app is usable meanwhile; entries are filed under Others until the model is ready.
-2. **Add an expense.** Tap the round + in the bottom bar, then "Type it" (or "Fill a form" for amount, category and date). In "Type it", type into the text box. After a 300 ms pause a preview card shows:
+2. **Add an expense.** Tap the big + button at the right of the bottom bar; two options fan out above it: "Type it" (or "Fill a form" for amount, category and date). In "Type it", type into the text box. After a 300 ms pause a preview card shows:
    - the amount (or "Add an amount"),
    - the category chip,
    - a one-line reason, for example `Similar to "dentist" (76%).`

@@ -10,54 +10,6 @@ import '../utils/formatters.dart';
 import '../widgets/date_field.dart';
 import '../widgets/glass.dart';
 
-/// The "+" button: choose to type an entry (or ask a question) or fill a form.
-Future<void> showAddMenu(BuildContext context) => showModalBottomSheet<void>(
-      context: context,
-      builder: (sheet) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            _option(SolarIconsBold.keyboard, AppColors.accent, 'Type it',
-                'Like "dentist 4000", or ask "how much on food?"', () {
-              Navigator.pop(sheet);
-              unawaited(showTypeEntry(context));
-            }),
-            const SizedBox(height: 10),
-            _option(SolarIconsBold.penNewSquare, const Color(0xFFFEA86B),
-                'Fill a form', 'Amount, category and date', () {
-              Navigator.pop(sheet);
-              unawaited(showManualEntry(context));
-            }),
-          ]),
-        ),
-      ),
-    );
-
-Widget _option(IconData icon, Color color, String title, String sub,
-        VoidCallback onTap) =>
-    GestureDetector(
-      onTap: onTap,
-      child: GlassCard(
-        padding: const EdgeInsets.all(16),
-        child: Row(children: [
-          IconTile(icon: icon, color: color),
-          const SizedBox(width: 14),
-          Expanded(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                Text(title,
-                    style: const TextStyle(
-                        fontSize: 17, fontWeight: FontWeight.w500)),
-                Text(sub,
-                    style:
-                        const TextStyle(color: AppColors.muted, fontSize: 13)),
-              ])),
-          const Icon(SolarIconsOutline.altArrowRight, color: AppColors.faint),
-        ]),
-      ),
-    );
-
 Future<void> showTypeEntry(BuildContext context) => showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,

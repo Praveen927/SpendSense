@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:home_widget/home_widget.dart';
 
+import '../theme.dart';
 import '../widgets/glass.dart';
 import 'add_entry.dart';
 import 'dashboard_screen.dart';
@@ -21,6 +22,7 @@ class RootShell extends StatefulWidget {
 class _RootShellState extends State<RootShell> {
   int _tab = 0;
   bool _navVisible = true;
+  bool _dialOpen = false; // the + speed-dial
   StreamSubscription<Uri?>? _widgetTaps;
 
   @override
@@ -41,7 +43,14 @@ class _RootShellState extends State<RootShell> {
   void _go(int i) => setState(() {
         _tab = i;
         _navVisible = true;
+        _dialOpen = false;
       });
+
+  // Closes the speed-dial, then opens the chosen way of adding.
+  void _add(Future<void> Function(BuildContext) open) {
+    setState(() => _dialOpen = false);
+    unawaited(open(context));
+  }
 
   @override
   void dispose() {
@@ -56,7 +65,10 @@ class _RootShellState extends State<RootShell> {
     if (m.axis != Axis.vertical || n.depth != 0) return false;
     final delta = n.scrollDelta ?? 0;
     if (delta > 2 && m.pixels > 40 && m.maxScrollExtent > 0 && _navVisible) {
-      setState(() => _navVisible = false);
+      setState(() {
+        _navVisible = false;
+        _dialOpen = false;
+      });
     } else if ((delta < -2 || m.pixels <= 0) && !_navVisible) {
       setState(() => _navVisible = true);
     }
@@ -77,6 +89,20 @@ class _RootShellState extends State<RootShell> {
             const MoreScreen(),
           ]),
         ),
+        // Dims the screen while the speed-dial is open; a tap anywhere closes it.
+        Positioned.fill(
+          child: IgnorePointer(
+            ignoring: !_dialOpen,
+            child: GestureDetector(
+              onTap: () => setState(() => _dialOpen = false),
+              child: AnimatedOpacity(
+                opacity: _dialOpen ? 1 : 0,
+                duration: const Duration(milliseconds: 200),
+                child: const ColoredBox(color: Color(0xB0000000)),
+              ),
+            ),
+          ),
+        ),
         Positioned(
           left: 0,
           right: 0,
@@ -90,26 +116,96 @@ class _RootShellState extends State<RootShell> {
               child: GlassNavBar(
                 index: _tab,
                 onChanged: _go,
-                onAdd: () => unawaited(showAddMenu(context)),
+                onAdd: () => setState(() => _dialOpen = !_dialOpen),
+                addOpen: _dialOpen,
                 items: const [
-                  (SolarIconsBold.home2, SolarIconsOutline.home2, 'Home'),
-                  (
-                    SolarIconsBold.billList,
-                    SolarIconsOutline.billList,
-                    'Transactions'
-                  ),
-                  (
-                    SolarIconsBold.pieChart2,
-                    SolarIconsOutline.pieChart2,
-                    'Dashboard'
-                  ),
-                  (SolarIconsBold.tuning, SolarIconsOutline.tuning, 'More'),
+                  (SolarIconsBold.home2, 'Home'),
+                  (SolarIconsBold.billList, 'Transactions'),
+                  (SolarIconsBold.pieChart2, 'Dashboard'),
+                  (SolarIconsBold.tuning, 'More'),
                 ],
               ),
             ),
           ),
         ),
+        // The two ways to add, fanned out above the + button.
+        Positioned(
+          right: 16,
+          bottom: 14 + MediaQuery.of(context).padding.bottom + 64 + 14,
+          child: IgnorePointer(
+            ignoring: !_dialOpen,
+            child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  _DialChip(
+                      open: _dialOpen,
+                      delay: 60,
+                      icon: SolarIconsBold.penNewSquare,
+                      color: const Color(0xFFFEA86B),
+                      label: 'Fill a form',
+                      onTap: () => _add(showManualEntry)),
+                  const SizedBox(height: 10),
+                  _DialChip(
+                      open: _dialOpen,
+                      delay: 0,
+                      icon: SolarIconsBold.keyboard,
+                      color: AppColors.accent,
+                      label: 'Type it',
+                      onTap: () => _add(showTypeEntry)),
+                ]),
+          ),
+        ),
       ]),
+    );
+  }
+}
+
+/// One option of the speed-dial: slides up and fades in.
+class _DialChip extends StatelessWidget {
+  const _DialChip(
+      {required this.open,
+      required this.delay,
+      required this.icon,
+      required this.color,
+      required this.label,
+      required this.onTap});
+  final bool open;
+  final int delay; // ms; the nearer chip arrives first
+  final IconData icon;
+  final Color color;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = Duration(milliseconds: 180 + delay);
+    return AnimatedSlide(
+      offset: open ? Offset.zero : const Offset(0, 0.6),
+      duration: d,
+      curve: Curves.easeOutCubic,
+      child: AnimatedOpacity(
+        opacity: open ? 1 : 0,
+        duration: d,
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(18, 8, 8, 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFF14151E),
+              borderRadius: BorderRadius.circular(30),
+              border: Border.all(color: AppColors.glass(0.16)),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(label,
+                  style: const TextStyle(
+                      fontSize: 15, fontWeight: FontWeight.w500)),
+              const SizedBox(width: 12),
+              IconTile(icon: icon, color: color, size: 40),
+            ]),
+          ),
+        ),
+      ),
     );
   }
 }

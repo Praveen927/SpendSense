@@ -304,19 +304,29 @@ class IconTile extends StatelessWidget {
       );
 }
 
-/// Floating round buttons with a drop shadow; the selected one is a solid light circle.
-/// A blurred, faded band behind them keeps scrolled content from colliding with them.
+/// Two separate pieces: a compact dock of filled tab icons on the left (a tinted
+/// capsule glides to the active tab) and a big round "+" button on the right.
+/// The "+" turns into a "x" while its speed-dial is open ([addOpen]).
+/// A blurred, faded band behind them keeps scrolled content from colliding.
 class GlassNavBar extends StatelessWidget {
   const GlassNavBar(
       {super.key,
       required this.index,
       required this.onChanged,
       required this.onAdd,
+      required this.addOpen,
       required this.items});
   final int index;
   final ValueChanged<int> onChanged;
-  final VoidCallback onAdd; // the "+" button between the second and third tab
-  final List<(IconData selected, IconData idle, String label)> items;
+  final VoidCallback onAdd;
+  final bool addOpen;
+  final List<(IconData icon, String label)> items; // label is the tooltip
+
+  static const _tab = 60.0; // width of one tab slot (the capsule is narrower)
+  static const _capsule = 50.0;
+  static const _dock = 62.0;
+  static const _action = 64.0;
+  static const _move = Duration(milliseconds: 280);
 
   @override
   Widget build(BuildContext context) {
@@ -326,73 +336,124 @@ class GlassNavBar extends StatelessWidget {
       child: Stack(alignment: Alignment.bottomCenter, children: [
         const Positioned.fill(child: EdgeBlur(top: false)),
         Padding(
-          padding: EdgeInsets.only(bottom: 12 + bottom),
-          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            for (var i = 0; i < items.length; i++) ...[
-              if (i == 2) _addButton(),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Tooltip(
-                  message: items[i].$3,
-                  child: GestureDetector(
-                    onTap: () => onChanged(i),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      width: 58,
-                      height: 58,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: i == index
-                            ? AppColors.ink
-                            : const Color(0xFF1B1C27),
-                        border: Border.all(
-                            color: AppColors.glass(i == index ? 0 : 0.14)),
-                        boxShadow: [
-                          BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.6),
-                              blurRadius: 18,
-                              offset: const Offset(0, 8)),
-                        ],
-                      ),
-                      child: Icon(i == index ? items[i].$1 : items[i].$2,
-                          size: 25,
-                          color:
-                              i == index ? AppColors.onInk : AppColors.muted),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ]),
+          padding: EdgeInsets.fromLTRB(16, 0, 16, 14 + bottom),
+          child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [_dockBar(), _addButton()]),
         ),
       ]),
     );
   }
 
-  Widget _addButton() => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: Tooltip(
-          message: 'Add expense',
-          child: GestureDetector(
-            onTap: onAdd,
-            child: Container(
-              width: 58,
-              height: 58,
+  Widget _dockBar() => Container(
+        width: _tab * items.length + 12,
+        height: _dock,
+        decoration: BoxDecoration(
+          color: const Color(0xFF0A0B10),
+          borderRadius: BorderRadius.circular(_dock / 2),
+          border: Border.all(color: AppColors.glass(0.12)),
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withValues(alpha: 0.6),
+                blurRadius: 22,
+                offset: const Offset(0, 10)),
+          ],
+        ),
+        child: Stack(children: [
+          AnimatedPositioned(
+            duration: _move,
+            curve: Curves.easeOutCubic,
+            left: 5 + index * _tab + (_tab - _capsule) / 2,
+            top: 7,
+            width: _capsule,
+            height: _dock - 16,
+            child: DecoratedBox(
               decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: AppColors.pastel,
-                boxShadow: [
-                  BoxShadow(
-                      color: AppColors.accent.withValues(alpha: 0.35),
-                      blurRadius: 18,
-                      offset: const Offset(0, 8)),
-                ],
+                borderRadius: BorderRadius.circular(24),
+                color: AppColors.accent.withValues(alpha: 0.16),
+                border:
+                    Border.all(color: AppColors.accent.withValues(alpha: 0.4)),
               ),
-              child: const Icon(Icons.add_rounded,
-                  size: 36, color: AppColors.onInk),
+            ),
+          ),
+          Row(children: [
+            const SizedBox(width: 5),
+            for (var i = 0; i < items.length; i++)
+              Tooltip(
+                message: items[i].$2,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onChanged(i),
+                  child: SizedBox(
+                    width: _tab,
+                    height: _dock - 2,
+                    child: Icon(items[i].$1,
+                        size: 25,
+                        color: i == index ? AppColors.accent : AppColors.faint),
+                  ),
+                ),
+              ),
+          ]),
+        ]),
+      );
+
+  Widget _addButton() => Tooltip(
+        message: addOpen ? 'Close' : 'Add expense',
+        child: GestureDetector(
+          onTap: onAdd,
+          child: Container(
+            width: _action,
+            height: _action,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: AppColors.pastel,
+              boxShadow: [
+                BoxShadow(
+                    color: AppColors.accent.withValues(alpha: 0.45),
+                    blurRadius: 22,
+                    offset: const Offset(0, 8)),
+              ],
+            ),
+            child: Center(
+              child: AnimatedRotation(
+                turns: addOpen ? 0.125 : 0, // + turns into x
+                duration: _move,
+                curve: Curves.easeOutBack,
+                child: const _PlusMark(),
+              ),
             ),
           ),
         ),
+      );
+}
+
+/// A bold plus with rounded ends, drawn so its arms are even and crisp
+/// (the font plus looks thin next to the filled tab icons).
+class _PlusMark extends StatelessWidget {
+  const _PlusMark();
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: 26,
+        height: 26,
+        child: Stack(alignment: Alignment.center, children: [
+          for (final horizontal in [true, false])
+            Container(
+              width: horizontal ? 26 : 5.5,
+              height: horizontal ? 5.5 : 26,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(3),
+                // A faint shadow keeps the white readable on the light blue.
+                boxShadow: [
+                  BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.18),
+                      blurRadius: 4,
+                      offset: const Offset(0, 1)),
+                ],
+              ),
+            ),
+        ]),
       );
 }
 

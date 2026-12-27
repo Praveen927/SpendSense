@@ -89,15 +89,11 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the + menu offers typing and a form, and the form has a date', (tester) async {
+  testWidgets('the add form has a date and stays off until there is an amount', (tester) async {
     await tester.binding.setSurfaceSize(const Size(360, 740));
     await tester.pumpWidget(app(Builder(
-        builder: (c) => TextButton(onPressed: () => showAddMenu(c), child: const Text('open')))));
+        builder: (c) => TextButton(onPressed: () => showManualEntry(c), child: const Text('open')))));
     await tester.tap(find.text('open'));
-    await tester.pumpAndSettle();
-    expect(find.text('Type it'), findsOneWidget);
-    expect(find.text('Fill a form'), findsOneWidget);
-    await tester.tap(find.text('Fill a form'));
     await tester.pumpAndSettle();
     expect(find.text('Add an expense'), findsOneWidget);
     expect(find.text('Date'), findsOneWidget);
