@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:spendsense/data/app_database.dart';
-import 'package:spendsense/models/models.dart';
+import 'package:money_manager/data/app_database.dart';
+import 'package:money_manager/models/models.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {

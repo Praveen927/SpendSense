@@ -1,13 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:spendsense/utils/formatters.dart';
+import 'package:money_manager/utils/currency.dart';
+import 'package:money_manager/utils/formatters.dart';
 
 void main() {
   test('formats rupees with Indian digit grouping', () {
-    expect(formatInr(0), '₹0');
-    expect(formatInr(250), '₹250');
-    expect(formatInr(14350), '₹14,350');
-    expect(formatInr(1234567), '₹12,34,567');
-    expect(formatInr(250.5), '₹250.50');
+    expect(formatMoney(0), '₹0');
+    expect(formatMoney(250), '₹250');
+    expect(formatMoney(14350), '₹14,350');
+    expect(formatMoney(1234567), '₹12,34,567');
+    expect(formatMoney(250.5), '₹250.50');
   });
 
   test('csv cells are quoted and formulas defused', () {
@@ -30,5 +31,23 @@ void main() {
     expect(budgetAlert('Food', 900, 300, 1000), contains('over'));
     expect(budgetAlert('Food', 1200, 50, 1000), isNull);
     expect(budgetAlert('Food', 100, 950, 1000), contains('over'));
+  });
+
+  test('every currency formats, groups and shortens its own way', () {
+    addTearDown(() => currentCurrency = currencies.first);
+    for (final c in currencies) {
+      currentCurrency = c;
+      expect(formatMoney(1234567), contains(c.symbol));
+      expect(formatMoney(0), contains('0'));
+    }
+    currentCurrency = currencyByCode('USD');
+    expect(formatMoney(1234567.5), r'$1,234,567.50');
+    expect(formatCompact(2500000), '2.5M');
+    currentCurrency = currencyByCode('JPY');
+    expect(formatMoney(1234.4), '¥1,234');
+    currentCurrency = currencyByCode('INR');
+    expect(formatMoney(1234567), '₹12,34,567');
+    expect(formatCompact(2500000), '25L');
+    expect(currencyByCode('nope').code, 'INR');
   });
 }

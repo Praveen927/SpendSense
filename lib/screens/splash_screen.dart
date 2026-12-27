@@ -47,7 +47,7 @@ class SplashScreen extends StatelessWidget {
                           size: 50, color: AppColors.ink),
                     ),
                     const SizedBox(height: 28),
-                    const Text('SpendSense',
+                    const Text('Money Manager',
                         style: TextStyle(
                             fontSize: 32,
                             fontWeight: FontWeight.w300,

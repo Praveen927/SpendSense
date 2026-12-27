@@ -19,6 +19,7 @@ import '../ai/text.dart';
 import '../data/app_database.dart';
 import '../log.dart';
 import '../models/models.dart';
+import '../utils/currency.dart';
 import '../utils/formatters.dart';
 import '../widgets/expense_tile.dart' show dateLabel;
 import '../widget_sync.dart';
@@ -108,14 +109,30 @@ class AppState extends ChangeNotifier {
       }
     }
     _spell = SymSpell(dict, protectedWords: SymSpell.defaultProtected);
-    await refresh();
     userName = await db.setting('name') ?? '';
     onboarded = await db.setting('onboarded') == '1';
+    // Existing installs were rupees; a new install starts with the phone's currency.
+    var code = await db.setting('currency');
+    if (code == null) {
+      code = onboarded
+          ? 'INR'
+          : (currencyForLocale(Platform.localeName) ?? currencies.first).code;
+      await db.setSetting('currency', code);
+    }
+    currentCurrency = currencyByCode(code);
+    await refresh();
     modelOnDevice = await _store.existing() != null;
     // Never download without a yes; a model that is already on the phone just loads.
     if (modelOnDevice || await db.setting('model_consent') == 'yes') {
       unawaited(startModel());
     }
+  }
+
+  /// Shows amounts in [c] from now on. Saved amounts are not converted.
+  Future<void> setCurrency(Currency c) async {
+    await db.setSetting('currency', c.code);
+    currentCurrency = c;
+    await refresh();
   }
 
   /// Ends onboarding: saves the name and, if the user agreed, starts the download.
@@ -157,7 +174,11 @@ class AppState extends ChangeNotifier {
     dataVersion++;
     notifyListeners();
     try {
-      await WidgetSync.update(dayTotal, monthTotal);
+      final week = await db.spendByBucket(
+          DateTime(now.year, now.month, now.day - 6),
+          DateTime(now.year, now.month, now.day + 1),
+          monthly: false);
+      await WidgetSync.update(dayTotal, monthTotal, week);
     } catch (e) {
       log('widget update failed: $e'); // the widget must never break the app
     }
@@ -268,10 +289,10 @@ class AppState extends ChangeNotifier {
       ].join(','));
     }
     final dir = await getTemporaryDirectory();
-    final f = File('${dir.path}/spendsense_expenses.csv');
+    final f = File('${dir.path}/money_manager_expenses.csv');
     await f.writeAsString(b.toString());
     await SharePlus.instance.share(
-        ShareParams(files: [XFile(f.path)], subject: 'SpendSense expenses'));
+        ShareParams(files: [XFile(f.path)], subject: 'Money Manager expenses'));
   }
 
   /// Downloads (once) and loads the model, then embeds the example phrases.
@@ -398,7 +419,7 @@ class AppState extends ChangeNotifier {
       final all = rows.fold(0.0, (a, r) => a + r.total);
       final top = rows.first;
       return Answer(categoryById(top.categoryId).name,
-          '${formatInr(top.total)} of ${formatInr(all)} (${(top.total / all * 100).round()}%) ${q.label}');
+          '${formatMoney(top.total)} of ${formatMoney(all)} (${(top.total / all * 100).round()}%) ${q.label}');
     }
     if (q.kind == AskKind.biggest) {
       final r = await db.expenses(
@@ -410,7 +431,7 @@ class AppState extends ChangeNotifier {
           biggestFirst: true);
       if (r.isEmpty) return Answer('Nothing found', 'No spending for $scope.');
       final e = r.first;
-      return Answer(formatInr(e.amount),
+      return Answer(formatMoney(e.amount),
           '${e.description.isEmpty ? e.rawInput : e.description} · ${categoryById(e.categoryId).name} · ${dateLabel(e.date)}');
     }
     final s = await db.summary(q.from, q.to, categoryId: cat?.id, search: like);
@@ -420,11 +441,11 @@ class AppState extends ChangeNotifier {
       case AskKind.perDay:
         final end = q.to.isAfter(DateTime.now()) ? DateTime.now() : q.to;
         final days = end.difference(q.from).inDays + 1;
-        return Answer('${formatInr(s.total / (days < 1 ? 1 : days))} a day',
-            '${formatInr(s.total)} over $days days, $scope');
+        return Answer('${formatMoney(s.total / (days < 1 ? 1 : days))} a day',
+            '${formatMoney(s.total)} over $days days, $scope');
       default:
         return Answer(
-            formatInr(s.total),
+            formatMoney(s.total),
             s.count == 0
                 ? 'Nothing found for $scope'
                 : '${s.count} entries, $scope');

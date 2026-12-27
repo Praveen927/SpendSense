@@ -45,7 +45,7 @@ class ExpenseRow extends StatelessWidget {
         ScaffoldMessenger.of(context)
           ..clearSnackBars()
           ..showSnackBar(SnackBar(
-            content: Text('Deleted ${formatInr(e.amount)}'),
+            content: Text('Deleted ${formatMoney(e.amount)}'),
             action: SnackBarAction(
                 label: 'Undo', onPressed: () => unawaited(app.restore(e))),
           ));
@@ -81,7 +81,7 @@ class ExpenseRow extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text('-${formatInr(e.amount)}',
+              Text('-${formatMoney(e.amount)}',
                   style: const TextStyle(
                       fontSize: 16, fontWeight: FontWeight.w500)),
               const SizedBox(height: 2),

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:spendsense/ai/ask.dart';
+import 'package:money_manager/ai/ask.dart';
 
 void main() {
   final now = DateTime(2026, 12, 27); // a Sunday

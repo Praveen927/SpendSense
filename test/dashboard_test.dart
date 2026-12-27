@@ -3,12 +3,12 @@ import 'dart:io';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:spendsense/dashboard/period.dart';
-import 'package:spendsense/data/app_database.dart';
-import 'package:spendsense/models/models.dart';
-import 'package:spendsense/screens/dashboard_screen.dart';
-import 'package:spendsense/widgets/glass.dart';
-import 'package:spendsense/state/app_state.dart';
+import 'package:money_manager/dashboard/period.dart';
+import 'package:money_manager/data/app_database.dart';
+import 'package:money_manager/models/models.dart';
+import 'package:money_manager/screens/dashboard_screen.dart';
+import 'package:money_manager/widgets/glass.dart';
+import 'package:money_manager/state/app_state.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {

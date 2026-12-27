@@ -13,15 +13,15 @@ import 'widgets/glass.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const SpendSenseApp());
+  runApp(const MoneyManagerApp());
 }
 
-class SpendSenseApp extends StatelessWidget {
-  const SpendSenseApp({super.key});
+class MoneyManagerApp extends StatelessWidget {
+  const MoneyManagerApp({super.key});
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'SpendSense',
+        title: 'Money Manager',
         debugShowCheckedModeBanner: false,
         theme: buildAppTheme(),
         builder: (_, child) => AppBackground(child: child!),

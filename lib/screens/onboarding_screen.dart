@@ -177,7 +177,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           name.isEmpty ? 'download' : '$name.'),
       const SizedBox(height: 14),
       const Text(
-          'To sort your expenses, SpendSense needs a small offline model.',
+          'To sort your expenses, Money Manager needs a small offline model.',
           style: TextStyle(color: AppColors.muted, height: 1.4)),
       const SizedBox(height: 24),
       GlassCard(

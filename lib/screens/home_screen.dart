@@ -165,7 +165,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     Text(_greeting(),
                         style: const TextStyle(
                             color: AppColors.muted, fontSize: 14)),
-                    Text(_app.userName.isEmpty ? 'SpendSense' : _app.userName,
+                    Text(_app.userName.isEmpty ? 'Money Manager' : _app.userName,
                         style: const TextStyle(
                             fontSize: 20, fontWeight: FontWeight.w500)),
                   ]),
@@ -215,7 +215,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           const SizedBox(width: 12),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
             const Text('Last month', style: TextStyle(color: AppColors.muted)),
-            Text(formatInr(_app.lastMonthTotal),
+            Text(formatMoney(_app.lastMonthTotal),
                 style: const TextStyle(color: AppColors.faint, fontSize: 12)),
           ]),
         ]),
@@ -372,7 +372,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             'Top category',
             Text(topCat?.name ?? '—',
                 style: const TextStyle(fontSize: 20, letterSpacing: -0.5)),
-            small(top == null ? 'No spending yet' : formatInr(top.value))),
+            small(top == null ? 'No spending yet' : formatMoney(top.value))),
       ]),
     ]);
   }

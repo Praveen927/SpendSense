@@ -32,7 +32,7 @@ class Reminders {
     if (!first.isAfter(now)) first = first.add(const Duration(days: 1));
     await _plugin.zonedSchedule(
       id: 1,
-      title: 'SpendSense',
+      title: 'Money Manager',
       body: 'How did today go? Check your dashboard and add your new expenses.',
       scheduledDate: first,
       notificationDetails: const NotificationDetails(

@@ -2,9 +2,9 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:spendsense/ai/classifier.dart';
-import 'package:spendsense/ai/embedder.dart';
-import 'package:spendsense/ai/wordpiece.dart';
+import 'package:money_manager/ai/classifier.dart';
+import 'package:money_manager/ai/embedder.dart';
+import 'package:money_manager/ai/wordpiece.dart';
 
 /// Words that share letters share meaning: enough to test the matching logic.
 class _Fake implements Embedder {

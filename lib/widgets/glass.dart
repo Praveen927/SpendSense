@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../utils/currency.dart';
 import '../theme.dart';
 import 'package:solar_icons/solar_icons.dart';
 
@@ -249,18 +250,23 @@ class MoneyText extends StatelessWidget {
   final Color color;
   final FontWeight weight;
 
-  static final _whole = NumberFormat.decimalPattern('en_IN');
+  static final _wholeFormats = <String, NumberFormat>{};
 
   @override
   Widget build(BuildContext context) {
+    final cur = currentCurrency;
+    final whole = _wholeFormats.putIfAbsent(
+        cur.code, () => NumberFormat.decimalPattern(cur.locale));
     final cents = (amount.abs() * 100).round();
     return Text.rich(
       TextSpan(children: [
         TextSpan(
-            text: '${amount < 0 ? '-' : ''}₹${_whole.format(cents ~/ 100)}'),
-        TextSpan(
-            text: '.${(cents % 100).toString().padLeft(2, '0')}',
-            style: TextStyle(color: color.withValues(alpha: 0.5))),
+            text:
+                '${amount < 0 ? '-' : ''}${cur.symbol}${whole.format(cents ~/ 100)}'),
+        if (cur.digits > 0)
+          TextSpan(
+              text: '.${(cents % 100).toString().padLeft(2, '0')}',
+              style: TextStyle(color: color.withValues(alpha: 0.5))),
       ]),
       style: TextStyle(
           fontSize: size,

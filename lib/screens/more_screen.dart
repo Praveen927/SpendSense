@@ -6,10 +6,37 @@ import '../ai/text.dart' show splitPhrases;
 import '../models/models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
+import '../utils/currency.dart';
 import '../utils/formatters.dart';
 import '../widgets/budget_bar.dart';
 import '../widgets/glass.dart';
 import 'package:solar_icons/solar_icons.dart';
+
+Future<void> _pickCurrency(BuildContext context) async {
+  final c = await showModalBottomSheet<Currency>(
+    context: context,
+    builder: (_) => SafeArea(
+      child: ListView(shrinkWrap: true, children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(20, 16, 20, 8),
+          child: Text(
+              'Changes the symbol only. Saved amounts are not converted.',
+              style: TextStyle(color: AppColors.muted, fontSize: 13)),
+        ),
+        for (final c in currencies)
+          ListTile(
+            leading: Text(c.symbol, style: const TextStyle(fontSize: 18)),
+            title: Text(c.name),
+            subtitle: Text(c.code),
+            trailing:
+                c.code == currentCurrency.code ? const Icon(Icons.check) : null,
+            onTap: () => Navigator.pop(context, c),
+          ),
+      ]),
+    ),
+  );
+  if (c != null) await AppState.instance.setCurrency(c);
+}
 
 /// Fourth tab: a friendly list of what you can do (budgets, recurring, categories, export).
 class MoreScreen extends StatelessWidget {
@@ -86,6 +113,12 @@ class MoreScreen extends StatelessWidget {
                 'Categories',
                 'See what each one covers, add your own words',
                 () => open(const CategoriesScreen())),
+            tile(
+                SolarIconsBold.moneyBag,
+                const Color(0xFFA5B4CD),
+                'Currency',
+                '${currentCurrency.name} (${currentCurrency.symbol})',
+                () => _pickCurrency(context)),
             tile(SolarIconsBold.share, const Color(0xFF32D6B9), 'Export CSV',
                 'Share all expenses as a spreadsheet file', () async {
               try {
@@ -119,8 +152,9 @@ class BudgetsScreen extends StatelessWidget {
           controller: c,
           autofocus: true,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(
-              prefixText: '₹ ', hintText: 'Leave empty for no limit'),
+          decoration: InputDecoration(
+              prefixText: '${currentCurrency.symbol} ',
+              hintText: 'Leave empty for no limit'),
         ),
         actions: [
           TextButton(
@@ -265,7 +299,7 @@ class RecurringScreen extends StatelessWidget {
                                     style: const TextStyle(
                                         fontWeight: FontWeight.w600)),
                                 Text(
-                                    '${formatInr(r.amount)} • day ${r.day} of every month',
+                                    '${formatMoney(r.amount)} • day ${r.day} of every month',
                                     style: const TextStyle(
                                         color: AppColors.muted, fontSize: 12)),
                               ]),
@@ -349,8 +383,9 @@ class _RecurringSheetState extends State<_RecurringSheet> {
                       onChanged: (_) => setState(() {}),
                       keyboardType:
                           const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(
-                          labelText: 'Amount', prefixText: '₹ '),
+                      decoration: InputDecoration(
+                          labelText: 'Amount',
+                          prefixText: '${currentCurrency.symbol} '),
                     ),
                   ),
                   const SizedBox(width: 12),

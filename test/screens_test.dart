@@ -3,16 +3,16 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:spendsense/data/app_database.dart';
-import 'package:spendsense/models/models.dart';
-import 'package:spendsense/screens/home_screen.dart';
-import 'package:spendsense/screens/more_screen.dart';
-import 'package:spendsense/screens/onboarding_screen.dart';
-import 'package:spendsense/screens/splash_screen.dart';
-import 'package:spendsense/screens/transactions_screen.dart';
-import 'package:spendsense/state/app_state.dart';
-import 'package:spendsense/theme.dart';
-import 'package:spendsense/widgets/glass.dart';
+import 'package:money_manager/data/app_database.dart';
+import 'package:money_manager/models/models.dart';
+import 'package:money_manager/screens/home_screen.dart';
+import 'package:money_manager/screens/more_screen.dart';
+import 'package:money_manager/screens/onboarding_screen.dart';
+import 'package:money_manager/screens/splash_screen.dart';
+import 'package:money_manager/screens/transactions_screen.dart';
+import 'package:money_manager/state/app_state.dart';
+import 'package:money_manager/theme.dart';
+import 'package:money_manager/widgets/glass.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// Smoke test: each screen lays out on a small phone without overflow or errors.
@@ -71,7 +71,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(360, 740));
     await tester.pumpWidget(app(const SplashScreen()));
     await tester.pump(const Duration(milliseconds: 1000));
-    expect(find.text('SpendSense'), findsOneWidget);
+    expect(find.text('Money Manager'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

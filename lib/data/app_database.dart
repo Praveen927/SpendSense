@@ -12,7 +12,7 @@ class AppDatabase {
   Future<Database> get db async => _db ??= await _open();
 
   Future<Database> _open() async => openDatabase(
-        p.join(await getDatabasesPath(), 'spendsense3.db'),
+        p.join(await getDatabasesPath(), 'money_manager.db'),
         version: 3,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onUpgrade: (db, from, _) async {

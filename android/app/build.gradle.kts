@@ -7,7 +7,7 @@ plugins {
 }
 
 android {
-    namespace = "com.spendsense.spendsense"
+    namespace = "com.moneymanager.app"
     compileSdk = 37 // androidx.core and flutter_local_notifications require 37+
     ndkVersion = flutter.ndkVersion
 
@@ -19,7 +19,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.spendsense.spendsense"
+        applicationId = "com.moneymanager.app"
         // Kept at 30 (set for the old on-device LLM). Lower it only after
         // testing the ONNX model and widget on older Android versions.
         minSdk = maxOf(30, flutter.minSdkVersion)

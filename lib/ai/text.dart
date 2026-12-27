@@ -1,3 +1,5 @@
+import '../utils/currency.dart';
+
 /// Deterministic text clean-up: payment tokens, amount, date, description.
 class ParsedText {
   final String cleaned; // payment-rail tokens and reference numbers removed
@@ -16,8 +18,19 @@ final _rails = RegExp(
     r'\b(?:google\s*pay|gpay|phonepe|paytm|bhim|upi|imps|neft|rtgs|txn|utr|via|using|through)\b',
     caseSensitive: false);
 final _longDigits = RegExp(r'\b\d{9,}\b'); // transaction ids
+// A currency sign or code in front of an amount: ₹500, rs 500, $20, usd 20, S$15.
+final _markers = ([
+  for (final c in currencies) ...[c.symbol, c.code],
+  'rs.',
+  'rs'
+]..sort((a, b) => b.length.compareTo(a.length)))
+    .map(RegExp.escape)
+    .join('|');
+final _currencyWords = RegExp(
+    '\\b(?:rs\\.?|rupees?|dollars?|euros?|pounds?|dirhams?|yen|${currencies.map((c) => c.code).join('|')})\\b',
+    caseSensitive: false);
 final _currencyPrefixed = RegExp(
-    r'(?:₹|rs\.?|inr)\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*([kK])?',
+    '(?:$_markers)\\s*([0-9][0-9,]*(?:\\.[0-9]+)?)\\s*([kK])?',
     caseSensitive: false);
 final _plainNumber =
     RegExp(r'([0-9][0-9,]*(?:\.[0-9]+)?)\s*([kK])?', caseSensitive: false);
@@ -45,7 +58,7 @@ DateTime parseDate(String lower, DateTime now) {
 
 String _describe(String text) => text
     .replaceAll(_currencyPrefixed, ' ')
-    .replaceAll(RegExp(r'\b(rs\.?|rupees|inr)\b', caseSensitive: false), ' ')
+    .replaceAll(_currencyWords, ' ')
     .replaceAll(
         RegExp(r'\b(today|yesterday|tomorrow|day before yesterday)\b',
             caseSensitive: false),
@@ -55,7 +68,7 @@ String _describe(String text) => text
             caseSensitive: false),
         ' ')
     .replaceAll(RegExp(r'\b[0-9][0-9,]*(\.[0-9]+)?[kK]?\b'), ' ')
-    .replaceAll(RegExp(r'[₹.,!?]'), ' ')
+    .replaceAll(RegExp(r'[₹$€£¥.,!?]'), ' ')
     .replaceAll(RegExp(r'\s+'), ' ')
     .trim();
 

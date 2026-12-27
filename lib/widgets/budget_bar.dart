@@ -15,8 +15,8 @@ class BudgetBar extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(
           over
-              ? '${formatInr(spent - limit)} over the ${formatInr(limit)} limit'
-              : '${formatInr(spent)} of ${formatInr(limit)}',
+              ? '${formatMoney(spent - limit)} over the ${formatMoney(limit)} limit'
+              : '${formatMoney(spent)} of ${formatMoney(limit)}',
           style: TextStyle(
               color: over ? AppColors.red : AppColors.muted, fontSize: 12)),
       const SizedBox(height: 8),

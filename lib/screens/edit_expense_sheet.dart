@@ -83,8 +83,9 @@ class _EditSheetState extends State<_EditSheet> {
                   onChanged: (_) => setState(() {}),
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(
-                      labelText: 'Amount', prefixText: '₹ '),
+                  decoration: InputDecoration(
+                      labelText: 'Amount',
+                      prefixText: '${currentCurrency.symbol} '),
                 ),
                 const SizedBox(height: 16),
                 const Text('Category',

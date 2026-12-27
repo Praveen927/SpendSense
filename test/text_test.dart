@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:spendsense/ai/symspell.dart';
-import 'package:spendsense/ai/text.dart';
+import 'package:money_manager/ai/symspell.dart';
+import 'package:money_manager/ai/text.dart';
 
 void main() {
   group('parseText', () {
@@ -72,5 +72,15 @@ void main() {
     expect(splitEntries('rent 1,000, bus 20'), ['rent 1,000', 'bus 20']);
     expect(splitEntries('bought 2 and 3 shirts 500'),
         ['bought 2 and 3 shirts 500']);
+  });
+
+  test('amounts with other currency signs and codes', () {
+    expect(parseAmount(r'coffee $4.50'), 4.5);
+    expect(parseAmount('lunch €12'), 12);
+    expect(parseAmount('taxi usd 20'), 20);
+    expect(parseAmount(r'ticket S$15'), 15);
+    expect(parseText(r'coffee $4.50').description, 'coffee');
+    expect(parseText('tea 20').description, 'tea'); // 3-letter words stay
+    expect(parseText('gym 500').description, 'gym');
   });
 }

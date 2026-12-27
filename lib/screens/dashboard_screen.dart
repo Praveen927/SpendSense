@@ -206,7 +206,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         MoneyText(_total, size: 36),
         const SizedBox(height: 4),
         Text(
-            '$_count ${_count == 1 ? 'entry' : 'entries'} · ${formatInr(perDay)} per day',
+            '$_count ${_count == 1 ? 'entry' : 'entries'} · ${formatMoney(perDay)} per day',
             style: const TextStyle(color: AppColors.green, fontSize: 13)),
         const SizedBox(height: 18),
         // List on the left; the donut is one continuous ring that runs off the right edge,
@@ -335,7 +335,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                            '₹${formatCompact(t == null ? _total : slices[t].total)}',
+                            '${currentCurrency.symbol}${formatCompact(t == null ? _total : slices[t].total)}',
                             style: const TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w500,
@@ -423,7 +423,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 getTooltipItems: (spots) => [
                   for (final s in spots)
                     LineTooltipItem(
-                        '${tipFormat.format(buckets[s.x.toInt()])}\n${formatInr(s.y)}',
+                        '${tipFormat.format(buckets[s.x.toInt()])}\n${formatMoney(s.y)}',
                         const TextStyle(color: AppColors.text, fontSize: 12)),
                 ],
               ),

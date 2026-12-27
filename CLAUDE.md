@@ -1,6 +1,6 @@
-# SpendSense
+# Money Manager
 
-Tiny offline expense tracker (Flutter, Android). Type "dentist 4000"; it is filed under a category using a small on-device embedding model. Currency is Indian rupees. Money data never leaves the phone.
+Tiny offline expense tracker (Flutter, Android). Type "dentist 4000"; it is filed under a category using a small on-device embedding model. One currency per install, chosen in More > Currency (`lib/utils/currency.dart`: INR, USD, EUR, GBP, AED, SGD, AUD, CAD, JPY; a new install starts with the phone's currency, existing installs stay INR). It only changes the symbol and grouping: saved amounts are plain numbers and are not converted. Use `formatMoney` / `formatCompact` / `currentCurrency`, never a hard-coded sign. Money data never leaves the phone.
 
 ## Commands
 
@@ -45,7 +45,7 @@ Tabs (`lib/screens/root_shell.dart`): Home (greeting, "Total Spent" hero with bu
 ## Reminder and widget
 
 - `lib/reminders.dart`: one local notification a day at 20:00 (device time zone), inexact schedule so no alarm permission. Called when the app enters Home (after onboarding on first run, so the Android 13+ permission prompt does not cover the splash); failure never blocks the app. Android 13+ shows a permission prompt on first launch.
-- `lib/widget_sync.dart` + `android/.../SpendWidgetProvider.kt`: home-screen widget with today's and this month's totals. `AppState.refresh()` pushes the numbers; the widget shows zero when its saved day/month is no longer current. Tapping it opens the app with `spendsense://new`, and `HomeScreen` focuses the input (there is no separate "new entry" screen).
+- `lib/widget_sync.dart` + `android/.../SpendWidgetProvider.kt`: home-screen widget (4x2) with today's and this month's totals and a 7-day bar chart. The chart is drawn natively in `SpendWidgetProvider.kt` (Bitmap + Canvas) from a `week` string (`yyyy-MM-dd:amount,...`) so it slides at midnight without the app running; no Flutter render. `AppState.refresh()` pushes the numbers; the widget shows zero when its saved day/month is no longer current. Tapping it opens the app with `moneymanager://new`, and `HomeScreen` focuses the input (there is no separate "new entry" screen).
 - Android needs core-library desugaring (`build.gradle.kts`) and the receivers in `AndroidManifest.xml` for these to work. Do not remove them.
 
 ## Model

@@ -1,5 +1,5 @@
-name: spendsense
-description: "SpendSense - tiny offline expense tracker that sorts your text into categories."
+name: money_manager
+description: "Money Manager - tiny offline expense tracker that sorts your text into categories."
 publish_to: 'none'
 version: 0.3.0+2
 

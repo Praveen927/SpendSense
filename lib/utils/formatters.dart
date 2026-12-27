@@ -1,7 +1,8 @@
 import '../models/models.dart';
+import 'currency.dart';
+export 'currency.dart' show currentCurrency, formatMoney, formatCompact;
 
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:solar_icons/solar_icons.dart';
 
 /// A CSV text cell: quoted, and a leading = + - @ is defused so a spreadsheet
@@ -17,11 +18,11 @@ String? budgetAlert(String label, double before, double added, double? limit) {
   final after = before + added;
   if (before < limit && after >= limit) {
     return after > limit
-        ? '$label: ${formatInr(after - limit)} over the ${formatInr(limit)} budget'
-        : '$label: the ${formatInr(limit)} budget is used up';
+        ? '$label: ${formatMoney(after - limit)} over the ${formatMoney(limit)} budget'
+        : '$label: the ${formatMoney(limit)} budget is used up';
   }
   if (before < limit * 0.8 && after >= limit * 0.8) {
-    return '$label: 80% of the ${formatInr(limit)} budget used';
+    return '$label: 80% of the ${formatMoney(limit)} budget used';
   }
   return null;
 }
@@ -56,30 +57,11 @@ Color colorFromHex(String hex) {
       : const Color(0xFF94A3B8);
 }
 
-final _inr =
-    NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 0);
-final _inrPaise =
-    NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 2);
-
-/// Rupees with Indian digit grouping: ₹14,350 or ₹250.50.
-String formatInr(double amount) =>
-    (amount == amount.roundToDouble() ? _inr : _inrPaise).format(amount);
-
 String monthKey(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}';
 
 String dayKey(DateTime d) =>
     '${monthKey(d)}-${d.day.toString().padLeft(2, '0')}';
-
-/// Short Indian-style amount for chart axes: 950, 1.2k, 3.4L, 1.1Cr.
-String formatCompact(double v) {
-  String f(double x, String unit) =>
-      '${x.toStringAsFixed(x < 10 ? 1 : 0).replaceAll(RegExp(r'\.0$'), '')}$unit';
-  if (v >= 1e7) return f(v / 1e7, 'Cr');
-  if (v >= 1e5) return f(v / 1e5, 'L');
-  if (v >= 1e3) return f(v / 1e3, 'k');
-  return v.round().toString();
-}
 
 /// One bright colour per category, picked to match the app palette.
 const _categoryShades = [
