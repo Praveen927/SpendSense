@@ -244,11 +244,14 @@ class _TypeSheetState extends State<_TypeSheet> {
             duration: const Duration(milliseconds: 220),
             curve: Curves.easeOut,
             alignment: Alignment.topCenter,
-            child: Column(children: [
-              if (_answer != null) FadeSlideIn(child: _answerCard(_answer!)),
-              for (var i = 0; i < _drafts.length; i++)
-                FadeSlideIn(child: _previewCard(_drafts[i], i)),
-            ]),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_answer != null)
+                    FadeSlideIn(child: _answerCard(_answer!)),
+                  for (var i = 0; i < _drafts.length; i++)
+                    FadeSlideIn(child: _previewCard(_drafts[i], i)),
+                ]),
           ),
         ]),
       ),
