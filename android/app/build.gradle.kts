@@ -7,7 +7,7 @@ plugins {
 }
 
 android {
-    namespace = "com.moneymanager.app"
+    namespace = "com.pk_solutions.money_manager"
     compileSdk = 37 // androidx.core and flutter_local_notifications require 37+
     ndkVersion = flutter.ndkVersion
 
@@ -19,7 +19,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.moneymanager.app"
+        applicationId = "com.pk_solutions.money_manager"
         // Kept at 30 (set for the old on-device LLM). Lower it only after
         // testing the ONNX model and widget on older Android versions.
         minSdk = maxOf(30, flutter.minSdkVersion)

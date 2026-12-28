@@ -1,4 +1,4 @@
-package com.moneymanager.app
+package com.pk_solutions.money_manager
 
 import android.appwidget.AppWidgetManager
 import android.content.Context

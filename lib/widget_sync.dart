@@ -4,7 +4,7 @@ import 'utils/formatters.dart';
 
 /// Pushes today's and this month's totals, and the last 7 days, to the Android home-screen widget.
 class WidgetSync {
-  static const provider = 'com.moneymanager.app.SpendWidgetProvider';
+  static const provider = 'com.pk_solutions.money_manager.SpendWidgetProvider';
 
   /// [week] maps `yyyy-MM-dd` to that day's spend; missing days count as zero.
   static Future<void> update(
